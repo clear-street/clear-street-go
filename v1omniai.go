@@ -92,6 +92,20 @@ func (r *ActionButton) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Capability allowlist for structured actions.
+//
+// Clients declare which capabilities they support when starting a run. Omni AI
+// will only emit structured actions that match the declared capabilities.
+type Capability string
+
+const (
+	CapabilityPrefillOrder           Capability = "PREFILL_ORDER"
+	CapabilityOpenChart              Capability = "OPEN_CHART"
+	CapabilityOpenScreener           Capability = "OPEN_SCREENER"
+	CapabilityOpenEntitlementConsent Capability = "OPEN_ENTITLEMENT_CONSENT"
+	CapabilityRenderUi               Capability = "RENDER_UI"
+)
+
 // Typed chart payload rendered inline in assistant content.
 type ChartPayload struct {
 	// Stable chart identifier scoped to the content part.

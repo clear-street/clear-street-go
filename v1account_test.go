@@ -168,9 +168,11 @@ func TestV1AccountPatchAccountByIDWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		0,
 		clearstreet.V1AccountPatchAccountByIDParams{
-			Risk: clearstreet.V1AccountPatchAccountByIDParamsRisk{
-				MarginMultiplier: clearstreet.MarginMultiplier1,
-				MaxNotional:      clearstreet.String("5000000.00"),
+			UpdateAccountSettingsRequest: clearstreet.UpdateAccountSettingsRequestParam{
+				Risk: clearstreet.RiskSettingsUpdateParam{
+					MarginMultiplier: clearstreet.MarginMultiplier1,
+					MaxNotional:      clearstreet.String("5000000.00"),
+				},
 			},
 		},
 	)

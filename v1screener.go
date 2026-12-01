@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -234,6 +235,30 @@ type Combination struct {
 // Returns the unmodified JSON received from the API
 func (r Combination) RawJSON() string { return r.JSON.raw }
 func (r *Combination) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Request body for creating or updating a saved screener configuration
+type CreateScreenerRequestParam struct {
+	// The name for this screener configuration
+	Name param.Opt[string] `json:"name,omitzero"`
+	// Whether any user may fetch this screener by id. Omit to leave the existing value
+	// unchanged (defaults to `false` when creating).
+	Shared param.Opt[bool] `json:"shared,omitzero"`
+	// Structured field references to include when running this screener
+	Columns []FieldRefParam `json:"columns,omitzero"`
+	// Structured search filter criteria
+	Filters []SearchFilterParam `json:"filters,omitzero"`
+	// Multi-field sort specifications
+	Sorts []SortSpecParam `json:"sorts,omitzero"`
+	paramObj
+}
+
+func (r CreateScreenerRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow CreateScreenerRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CreateScreenerRequestParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -805,6 +830,67 @@ const (
 	OperatorArgCaseInsensitive OperatorArg = "CASE_INSENSITIVE"
 )
 
+type Pagination = string
+
+// Pagination parameters for list endpoints
+//
+// **Important:** `page_token` contains both limit and offset. When `page_token` is
+// provided, `page_size` is ignored. Only use `page_size` for the first request.
+type PaginationParams struct {
+	// The number of items to return per page (only used when page_token is not
+	// provided)
+	PageSize param.Opt[int64] `json:"page_size,omitzero"`
+	// Token for retrieving the next page of results. Contains encoded pagination state
+	// (limit + offset). When provided, page_size is ignored.
+	PageToken param.Opt[Pagination] `json:"page_token,omitzero" format:"byte"`
+	paramObj
+}
+
+func (r PaginationParams) MarshalJSON() (data []byte, err error) {
+	type shadow PaginationParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *PaginationParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Request body for partially updating a saved screener configuration.
+//
+// Every field is optional. Omitting a field, or sending it as `null`, leaves the
+// stored value unchanged. Sending a field's empty value clears it: `columns: []`
+// clears the stored columns, `sorts: []` clears the stored sort, and `filters: []`
+// clears the stored filters. `name` has no empty value that clears it --
+// `name: ""` is rejected. `shared` has no empty value either -- `shared: false`
+// sets it to `false`, it does not clear anything.
+//
+// Unknown fields are rejected.
+type PatchScreenerRequestParam struct {
+	// The name for this screener configuration. Omit or send `null` to leave
+	// unchanged. Cannot be set to an empty string.
+	Name param.Opt[string] `json:"name,omitzero"`
+	// Whether any user may fetch this screener by id. Omit or send `null` to leave
+	// unchanged. `false` is a value, not a clear.
+	Shared param.Opt[bool] `json:"shared,omitzero"`
+	// Structured field references to include when running this screener. Omit or send
+	// `null` to leave unchanged; `[]` clears the stored columns.
+	Columns []FieldRefParam `json:"columns,omitzero"`
+	// Structured search filter criteria. Omit or send `null` to leave unchanged; `[]`
+	// clears the stored filters.
+	Filters []SearchFilterParam `json:"filters,omitzero"`
+	// Multi-field sort specifications. Omit or send `null` to leave unchanged; `[]`
+	// clears the stored sort.
+	Sorts []SortSpecParam `json:"sorts,omitzero"`
+	paramObj
+}
+
+func (r PatchScreenerRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow PatchScreenerRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *PatchScreenerRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Request-side semantics: how to turn the catalog data into a valid
 // `POST /screener` call.
 type Rules struct {
@@ -945,6 +1031,27 @@ type ScreenerEntryList []ScreenerEntry
 type ScreenerRow []ScreenerColumn
 
 type ScreenerRowList []ScreenerRow
+
+// Request body for POST /screener.
+type ScreenerSearchRequestParam struct {
+	// Subset of fields to include in the response.
+	Columns []FieldRefParam `json:"columns,omitzero"`
+	// Filter conditions to apply.
+	Filters []SearchFilterParam `json:"filters,omitzero"`
+	// Whether string sorts should be case-sensitive (default: false).
+	SortCaseSensitive param.Opt[bool] `json:"sort_case_sensitive,omitzero"`
+	// Multi-field sort specifications.
+	Sorts []SortSpecParam `json:"sorts,omitzero"`
+	PaginationParams
+}
+
+func (r ScreenerSearchRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow struct {
+		*ScreenerSearchRequestParam
+		MarshalJSON bool `json:"-"` // Prevent inheriting [json.Marshaler] from the embedded field
+	}
+	return param.MarshalObject(r, shadow{&r, false})
+}
 
 // A single filter condition.
 //
@@ -1286,99 +1393,61 @@ func (r *V1ScreenerSearchScreenerResponse) UnmarshalJSON(data []byte) error {
 }
 
 type V1ScreenerNewScreenerParams struct {
-	// The name for this screener configuration
-	Name param.Opt[string] `json:"name,omitzero"`
-	// Whether any user may fetch this screener by id. Omit to leave the existing value
-	// unchanged (defaults to `false` when creating).
-	Shared param.Opt[bool] `json:"shared,omitzero"`
-	// Structured field references to include when running this screener
-	Columns []FieldRefParam `json:"columns,omitzero"`
-	// Structured search filter criteria
-	Filters []SearchFilterParam `json:"filters,omitzero"`
-	// Multi-field sort specifications
-	Sorts []SortSpecParam `json:"sorts,omitzero"`
+	// Request body for creating or updating a saved screener configuration
+	CreateScreenerRequest CreateScreenerRequestParam
 	paramObj
 }
 
 func (r V1ScreenerNewScreenerParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1ScreenerNewScreenerParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateScreenerRequest)
 }
 func (r *V1ScreenerNewScreenerParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
 type V1ScreenerPatchScreenerParams struct {
-	// The name for this screener configuration. Omit or send `null` to leave
-	// unchanged. Cannot be set to an empty string.
-	Name param.Opt[string] `json:"name,omitzero"`
-	// Whether any user may fetch this screener by id. Omit or send `null` to leave
-	// unchanged. `false` is a value, not a clear.
-	Shared param.Opt[bool] `json:"shared,omitzero"`
-	// Structured field references to include when running this screener. Omit or send
-	// `null` to leave unchanged; `[]` clears the stored columns.
-	Columns []FieldRefParam `json:"columns,omitzero"`
-	// Structured search filter criteria. Omit or send `null` to leave unchanged; `[]`
-	// clears the stored filters.
-	Filters []SearchFilterParam `json:"filters,omitzero"`
-	// Multi-field sort specifications. Omit or send `null` to leave unchanged; `[]`
-	// clears the stored sort.
-	Sorts []SortSpecParam `json:"sorts,omitzero"`
+	// Request body for partially updating a saved screener configuration.
+	//
+	// Every field is optional. Omitting a field, or sending it as `null`, leaves the
+	// stored value unchanged. Sending a field's empty value clears it: `columns: []`
+	// clears the stored columns, `sorts: []` clears the stored sort, and `filters: []`
+	// clears the stored filters. `name` has no empty value that clears it --
+	// `name: ""` is rejected. `shared` has no empty value either -- `shared: false`
+	// sets it to `false`, it does not clear anything.
+	//
+	// Unknown fields are rejected.
+	PatchScreenerRequest PatchScreenerRequestParam
 	paramObj
 }
 
 func (r V1ScreenerPatchScreenerParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1ScreenerPatchScreenerParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.PatchScreenerRequest)
 }
 func (r *V1ScreenerPatchScreenerParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
 type V1ScreenerReplaceScreenerParams struct {
-	// The name for this screener configuration
-	Name param.Opt[string] `json:"name,omitzero"`
-	// Whether any user may fetch this screener by id. Omit to leave the existing value
-	// unchanged (defaults to `false` when creating).
-	Shared param.Opt[bool] `json:"shared,omitzero"`
-	// Structured field references to include when running this screener
-	Columns []FieldRefParam `json:"columns,omitzero"`
-	// Structured search filter criteria
-	Filters []SearchFilterParam `json:"filters,omitzero"`
-	// Multi-field sort specifications
-	Sorts []SortSpecParam `json:"sorts,omitzero"`
+	// Request body for creating or updating a saved screener configuration
+	CreateScreenerRequest CreateScreenerRequestParam
 	paramObj
 }
 
 func (r V1ScreenerReplaceScreenerParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1ScreenerReplaceScreenerParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateScreenerRequest)
 }
 func (r *V1ScreenerReplaceScreenerParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
 type V1ScreenerSearchScreenerParams struct {
-	// The number of items to return per page (only used when page_token is not
-	// provided)
-	PageSize param.Opt[int64] `json:"page_size,omitzero"`
-	// Token for retrieving the next page of results. Contains encoded pagination state
-	// (limit + offset). When provided, page_size is ignored.
-	PageToken param.Opt[string] `json:"page_token,omitzero" format:"byte"`
-	// Whether string sorts should be case-sensitive (default: false).
-	SortCaseSensitive param.Opt[bool] `json:"sort_case_sensitive,omitzero"`
-	// Subset of fields to include in the response.
-	Columns []FieldRefParam `json:"columns,omitzero"`
-	// Filter conditions to apply.
-	Filters []SearchFilterParam `json:"filters,omitzero"`
-	// Multi-field sort specifications.
-	Sorts []SortSpecParam `json:"sorts,omitzero"`
+	// Request body for POST /screener.
+	ScreenerSearchRequest ScreenerSearchRequestParam
 	paramObj
 }
 
 func (r V1ScreenerSearchScreenerParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1ScreenerSearchScreenerParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.ScreenerSearchRequest)
 }
 func (r *V1ScreenerSearchScreenerParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)

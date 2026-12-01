@@ -389,6 +389,69 @@ func (r *Fees) UnmarshalJSON(data []byte) error {
 
 type InstrumentIDOrSymbol = string
 
+// A single leg in a multileg strategy request.
+//
+// The properties Ratio, Side are required.
+type NewOrderMultilegLegRequestParam struct {
+	// Ratio for the leg.
+	Ratio string `json:"ratio" api:"required"`
+	// Leg side (BUY or SELL).
+	//
+	// Any of "BUY", "SELL".
+	Side Side `json:"side,omitzero" api:"required"`
+	// Optional leg reference identifier.
+	ID param.Opt[string] `json:"id,omitzero"`
+	// Trading symbol (e.g. "AAPL" or OSI symbol for options)
+	InstrumentID param.Opt[SecurityIdentifier] `json:"instrument_id,omitzero"`
+	// Required. Open/close intent for this leg.
+	//
+	// Any of "OPEN", "CLOSE".
+	PositionIntent RequestPositionEffect `json:"position_intent,omitzero"`
+	paramObj
+}
+
+func (r NewOrderMultilegLegRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow NewOrderMultilegLegRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NewOrderMultilegLegRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Request to submit a new multileg order strategy.
+//
+// The properties Legs, OrderType, TimeInForce are required.
+type NewOrderMultilegRequestParam struct {
+	// Legs that compose the strategy.
+	Legs []NewOrderMultilegLegRequestParam `json:"legs,omitzero" api:"required"`
+	// Type of order (currently MARKET or LIMIT for multileg strategy submission)
+	//
+	// Any of "MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP",
+	// "TRAILING_STOP_LIMIT".
+	OrderType RequestOrderType `json:"order_type,omitzero" api:"required"`
+	// Time in force
+	//
+	// Any of "DAY", "GOOD_TILL_CANCEL", "IMMEDIATE_OR_CANCEL", "FILL_OR_KILL",
+	// "GOOD_TILL_DATE", "AT_OPEN", "AT_CLOSE".
+	TimeInForce RequestTimeInForce `json:"time_in_force,omitzero" api:"required"`
+	// Optional client-provided unique ID (idempotency). Required to be unique per
+	// account.
+	ID param.Opt[string] `json:"id,omitzero"`
+	// Strategy price, required for LIMIT orders.
+	LimitPrice param.Opt[string] `json:"limit_price,omitzero"`
+	// Optional strategy-level quantity. Multiplies leg quantities. Defaults to 1.
+	Quantity param.Opt[string] `json:"quantity,omitzero"`
+	paramObj
+}
+
+func (r NewOrderMultilegRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow NewOrderMultilegRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NewOrderMultilegRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Request to submit a new order
 //
 // The properties OrderType, Quantity, Side, TimeInForce are required.
@@ -1345,6 +1408,30 @@ func init() {
 	)
 }
 
+func OrderSubmissionRequestParamOfNewOrderMultilegRequest(legs []NewOrderMultilegLegRequestParam, orderType RequestOrderType, timeInForce RequestTimeInForce) OrderSubmissionRequestUnionParam {
+	var variant NewOrderMultilegRequestParam
+	variant.Legs = legs
+	variant.OrderType = orderType
+	variant.TimeInForce = timeInForce
+	return OrderSubmissionRequestUnionParam{OfNewOrderMultilegRequest: &variant}
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type OrderSubmissionRequestUnionParam struct {
+	OfNewOrderMultilegRequest *NewOrderMultilegRequestParam `json:",omitzero,inline"`
+	OfNewOrderRequest         *NewOrderRequestParam         `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u OrderSubmissionRequestUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfNewOrderMultilegRequest, u.OfNewOrderRequest)
+}
+func (u *OrderSubmissionRequestUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
 // Order type
 type OrderType string
 
@@ -1419,6 +1506,8 @@ const (
 	RequestTimeInForceAtOpen            RequestTimeInForce = "AT_OPEN"
 	RequestTimeInForceAtClose           RequestTimeInForce = "AT_CLOSE"
 )
+
+type SecurityIdentifier = string
 
 // Side of the order (BUY or SELL).
 type Side string
@@ -1812,7 +1901,7 @@ func (r V1OrderGetOrdersParamsUpdatedAt) URLQuery() (v url.Values, err error) {
 }
 
 type V1OrderPreviewOrdersParams struct {
-	Preview []V1OrderPreviewOrdersParamsPreviewUnion
+	Preview []OrderSubmissionRequestUnionParam
 	paramObj
 }
 
@@ -1820,85 +1909,6 @@ func (r V1OrderPreviewOrdersParams) MarshalJSON() (data []byte, err error) {
 	return shimjson.Marshal(r.Preview)
 }
 func (r *V1OrderPreviewOrdersParams) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// Only one field can be non-zero.
-//
-// Use [param.IsOmitted] to confirm if a field is set.
-type V1OrderPreviewOrdersParamsPreviewUnion struct {
-	OfV1OrderPreviewOrderssPreviewNewOrderMultilegRequest *V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequest `json:",omitzero,inline"`
-	OfNewOrderRequest                                     *NewOrderRequestParam                                     `json:",omitzero,inline"`
-	paramUnion
-}
-
-func (u V1OrderPreviewOrdersParamsPreviewUnion) MarshalJSON() ([]byte, error) {
-	return param.MarshalUnion(u, u.OfV1OrderPreviewOrderssPreviewNewOrderMultilegRequest, u.OfNewOrderRequest)
-}
-func (u *V1OrderPreviewOrdersParamsPreviewUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, u)
-}
-
-// Request to submit a new multileg order strategy.
-//
-// The properties Legs, OrderType, TimeInForce are required.
-type V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequest struct {
-	// Legs that compose the strategy.
-	Legs []V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequestLeg `json:"legs,omitzero" api:"required"`
-	// Type of order (currently MARKET or LIMIT for multileg strategy submission)
-	//
-	// Any of "MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP",
-	// "TRAILING_STOP_LIMIT".
-	OrderType RequestOrderType `json:"order_type,omitzero" api:"required"`
-	// Time in force
-	//
-	// Any of "DAY", "GOOD_TILL_CANCEL", "IMMEDIATE_OR_CANCEL", "FILL_OR_KILL",
-	// "GOOD_TILL_DATE", "AT_OPEN", "AT_CLOSE".
-	TimeInForce RequestTimeInForce `json:"time_in_force,omitzero" api:"required"`
-	// Optional client-provided unique ID (idempotency). Required to be unique per
-	// account.
-	ID param.Opt[string] `json:"id,omitzero"`
-	// Strategy price, required for LIMIT orders.
-	LimitPrice param.Opt[string] `json:"limit_price,omitzero"`
-	// Optional strategy-level quantity. Multiplies leg quantities. Defaults to 1.
-	Quantity param.Opt[string] `json:"quantity,omitzero"`
-	paramObj
-}
-
-func (r V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequest) MarshalJSON() (data []byte, err error) {
-	type shadow V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequest
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequest) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// A single leg in a multileg strategy request.
-//
-// The properties Ratio, Side are required.
-type V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequestLeg struct {
-	// Ratio for the leg.
-	Ratio string `json:"ratio" api:"required"`
-	// Leg side (BUY or SELL).
-	//
-	// Any of "BUY", "SELL".
-	Side Side `json:"side,omitzero" api:"required"`
-	// Optional leg reference identifier.
-	ID param.Opt[string] `json:"id,omitzero"`
-	// Trading symbol (e.g. "AAPL" or OSI symbol for options)
-	InstrumentID param.Opt[string] `json:"instrument_id,omitzero"`
-	// Required. Open/close intent for this leg.
-	//
-	// Any of "OPEN", "CLOSE".
-	PositionIntent RequestPositionEffect `json:"position_intent,omitzero"`
-	paramObj
-}
-
-func (r V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequestLeg) MarshalJSON() (data []byte, err error) {
-	type shadow V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequestLeg
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1OrderPreviewOrdersParamsPreviewNewOrderMultilegRequestLeg) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -1919,7 +1929,7 @@ func (r *V1OrderReplaceOrderParams) UnmarshalJSON(data []byte) error {
 }
 
 type V1OrderSubmitOrdersParams struct {
-	Orders []V1OrderSubmitOrdersParamsOrderUnion
+	Orders []OrderSubmissionRequestUnionParam
 	paramObj
 }
 
@@ -1927,84 +1937,5 @@ func (r V1OrderSubmitOrdersParams) MarshalJSON() (data []byte, err error) {
 	return shimjson.Marshal(r.Orders)
 }
 func (r *V1OrderSubmitOrdersParams) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// Only one field can be non-zero.
-//
-// Use [param.IsOmitted] to confirm if a field is set.
-type V1OrderSubmitOrdersParamsOrderUnion struct {
-	OfV1OrderSubmitOrderssOrderNewOrderMultilegRequest *V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequest `json:",omitzero,inline"`
-	OfNewOrderRequest                                  *NewOrderRequestParam                                  `json:",omitzero,inline"`
-	paramUnion
-}
-
-func (u V1OrderSubmitOrdersParamsOrderUnion) MarshalJSON() ([]byte, error) {
-	return param.MarshalUnion(u, u.OfV1OrderSubmitOrderssOrderNewOrderMultilegRequest, u.OfNewOrderRequest)
-}
-func (u *V1OrderSubmitOrdersParamsOrderUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, u)
-}
-
-// Request to submit a new multileg order strategy.
-//
-// The properties Legs, OrderType, TimeInForce are required.
-type V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequest struct {
-	// Legs that compose the strategy.
-	Legs []V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequestLeg `json:"legs,omitzero" api:"required"`
-	// Type of order (currently MARKET or LIMIT for multileg strategy submission)
-	//
-	// Any of "MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP",
-	// "TRAILING_STOP_LIMIT".
-	OrderType RequestOrderType `json:"order_type,omitzero" api:"required"`
-	// Time in force
-	//
-	// Any of "DAY", "GOOD_TILL_CANCEL", "IMMEDIATE_OR_CANCEL", "FILL_OR_KILL",
-	// "GOOD_TILL_DATE", "AT_OPEN", "AT_CLOSE".
-	TimeInForce RequestTimeInForce `json:"time_in_force,omitzero" api:"required"`
-	// Optional client-provided unique ID (idempotency). Required to be unique per
-	// account.
-	ID param.Opt[string] `json:"id,omitzero"`
-	// Strategy price, required for LIMIT orders.
-	LimitPrice param.Opt[string] `json:"limit_price,omitzero"`
-	// Optional strategy-level quantity. Multiplies leg quantities. Defaults to 1.
-	Quantity param.Opt[string] `json:"quantity,omitzero"`
-	paramObj
-}
-
-func (r V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequest) MarshalJSON() (data []byte, err error) {
-	type shadow V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequest
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequest) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// A single leg in a multileg strategy request.
-//
-// The properties Ratio, Side are required.
-type V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequestLeg struct {
-	// Ratio for the leg.
-	Ratio string `json:"ratio" api:"required"`
-	// Leg side (BUY or SELL).
-	//
-	// Any of "BUY", "SELL".
-	Side Side `json:"side,omitzero" api:"required"`
-	// Optional leg reference identifier.
-	ID param.Opt[string] `json:"id,omitzero"`
-	// Trading symbol (e.g. "AAPL" or OSI symbol for options)
-	InstrumentID param.Opt[string] `json:"instrument_id,omitzero"`
-	// Required. Open/close intent for this leg.
-	//
-	// Any of "OPEN", "CLOSE".
-	PositionIntent RequestPositionEffect `json:"position_intent,omitzero"`
-	paramObj
-}
-
-func (r V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequestLeg) MarshalJSON() (data []byte, err error) {
-	type shadow V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequestLeg
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1OrderSubmitOrdersParamsOrderNewOrderMultilegRequestLeg) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }

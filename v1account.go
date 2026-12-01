@@ -12,6 +12,7 @@ import (
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
 	"github.com/clear-street/clear-street-go/internal/apiquery"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -855,6 +856,44 @@ func (r *RiskSettings) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Changes to an account's risk settings. Omit a field to leave it unchanged.
+type RiskSettingsUpdateParam struct {
+	// The maximum notional value available to the account: 0 or greater. `null` clears
+	// the limit.
+	MaxNotional param.Opt[string] `json:"max_notional,omitzero"`
+	// The margin multiplier of a Reg T margin account: `"1"` for cash only, `"4"` for
+	// full Reg T margin. Only a Reg T margin account may set it. `"4"` replaces a
+	// `"1"` the account chose, never a limit Clear Street set, so the response can
+	// give `"1"` after a request for `"4"`. It cannot be `null`.
+	//
+	// Any of "1", "4".
+	MarginMultiplier MarginMultiplier `json:"margin_multiplier,omitzero"`
+	paramObj
+}
+
+func (r RiskSettingsUpdateParam) MarshalJSON() (data []byte, err error) {
+	type shadow RiskSettingsUpdateParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *RiskSettingsUpdateParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Request to update account settings
+type UpdateAccountSettingsRequestParam struct {
+	// Risk settings for the account
+	Risk RiskSettingsUpdateParam `json:"risk,omitzero"`
+	paramObj
+}
+
+func (r UpdateAccountSettingsRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow UpdateAccountSettingsRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *UpdateAccountSettingsRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 type V1AccountGetAccountBalancesResponse struct {
 	// Represents the balance details for a trading account
 	Data AccountBalances `json:"data" api:"required"`
@@ -1048,38 +1087,14 @@ func (r V1AccountGetPortfolioHistoryParams) URLQuery() (v url.Values, err error)
 }
 
 type V1AccountPatchAccountByIDParams struct {
-	// Risk settings for the account
-	Risk V1AccountPatchAccountByIDParamsRisk `json:"risk,omitzero"`
+	// Request to update account settings
+	UpdateAccountSettingsRequest UpdateAccountSettingsRequestParam
 	paramObj
 }
 
 func (r V1AccountPatchAccountByIDParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1AccountPatchAccountByIDParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.UpdateAccountSettingsRequest)
 }
 func (r *V1AccountPatchAccountByIDParams) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// Risk settings for the account
-type V1AccountPatchAccountByIDParamsRisk struct {
-	// The maximum notional value available to the account: 0 or greater. `null` clears
-	// the limit.
-	MaxNotional param.Opt[string] `json:"max_notional,omitzero"`
-	// The margin multiplier of a Reg T margin account: `"1"` for cash only, `"4"` for
-	// full Reg T margin. Only a Reg T margin account may set it. `"4"` replaces a
-	// `"1"` the account chose, never a limit Clear Street set, so the response can
-	// give `"1"` after a request for `"4"`. It cannot be `null`.
-	//
-	// Any of "1", "4".
-	MarginMultiplier MarginMultiplier `json:"margin_multiplier,omitzero"`
-	paramObj
-}
-
-func (r V1AccountPatchAccountByIDParamsRisk) MarshalJSON() (data []byte, err error) {
-	type shadow V1AccountPatchAccountByIDParamsRisk
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1AccountPatchAccountByIDParamsRisk) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }

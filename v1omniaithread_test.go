@@ -30,20 +30,22 @@ func TestV1OmniAIThreadNewMessageWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
 		clearstreet.V1OmniAIThreadNewMessageParams{
-			Text:         "Compare that to AMD.",
-			AccountID:    clearstreet.Int(19816),
-			Capabilities: []string{"PREFILL_ORDER"},
-			Context: clearstreet.TurnContextParam{
-				Items: []clearstreet.ContextItemParam{{
-					Data: map[string]any{
-						"change_pct": "bar",
-						"range":      "bar",
-						"ticker":     "bar",
-					},
-					Kind:       "chart",
-					Label:      "NVDA intraday performance",
-					CapturedAt: clearstreet.Time(time.Now()),
-				}},
+			CreateMessageRequest: clearstreet.CreateMessageRequestParam{
+				Text:         "Compare that to AMD.",
+				AccountID:    clearstreet.Int(19816),
+				Capabilities: []clearstreet.Capability{clearstreet.CapabilityPrefillOrder},
+				Context: clearstreet.TurnContextParam{
+					Items: []clearstreet.ContextItemParam{{
+						Data: map[string]any{
+							"change_pct": "bar",
+							"range":      "bar",
+							"ticker":     "bar",
+						},
+						Kind:       "chart",
+						Label:      "NVDA intraday performance",
+						CapturedAt: clearstreet.Time(time.Now()),
+					}},
+				},
 			},
 		},
 	)
@@ -69,27 +71,29 @@ func TestV1OmniAIThreadNewThreadWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.OmniAI.Threads.NewThread(context.TODO(), clearstreet.V1OmniAIThreadNewThreadParams{
-		Type:         clearstreet.V1OmniAIThreadNewThreadParamsTypeInstant,
-		AccountID:    clearstreet.Int(19816),
-		Capabilities: []string{"PREFILL_ORDER"},
-		Context: clearstreet.TurnContextParam{
-			Items: []clearstreet.ContextItemParam{{
-				Data: map[string]any{
-					"change_pct": "bar",
-					"range":      "bar",
-					"ticker":     "bar",
-				},
-				Kind:       "chart",
-				Label:      "NVDA intraday performance",
-				CapturedAt: clearstreet.Time(time.Now()),
-			}},
+		CreateThreadRequest: clearstreet.CreateThreadRequestParam{
+			Type:         clearstreet.ConversationModeInstant,
+			AccountID:    clearstreet.Int(19816),
+			Capabilities: []clearstreet.Capability{clearstreet.CapabilityPrefillOrder},
+			Context: clearstreet.TurnContextParam{
+				Items: []clearstreet.ContextItemParam{{
+					Data: map[string]any{
+						"change_pct": "bar",
+						"range":      "bar",
+						"ticker":     "bar",
+					},
+					Kind:       "chart",
+					Label:      "NVDA intraday performance",
+					CapturedAt: clearstreet.Time(time.Now()),
+				}},
+			},
+			Target: clearstreet.DeepInsightsTargetParam{
+				Ticker: "ticker",
+				Type:   clearstreet.DeepInsightsTargetTypeTicker,
+			},
+			Text:   clearstreet.String("What changed in NVDA today?"),
+			Thesis: clearstreet.String("thesis"),
 		},
-		Target: clearstreet.V1OmniAIThreadNewThreadParamsTarget{
-			Ticker: "ticker",
-			Type:   "ticker",
-		},
-		Text:   clearstreet.String("What changed in NVDA today?"),
-		Thesis: clearstreet.String("thesis"),
 	})
 	if err != nil {
 		var apierr *clearstreet.Error

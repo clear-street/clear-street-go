@@ -195,7 +195,7 @@ func TestV1OrderPreviewOrders(t *testing.T) {
 		context.TODO(),
 		0,
 		clearstreet.V1OrderPreviewOrdersParams{
-			Preview: []clearstreet.V1OrderPreviewOrdersParamsPreviewUnion{{
+			Preview: []clearstreet.OrderSubmissionRequestUnionParam{{
 				OfNewOrderRequest: &clearstreet.NewOrderRequestParam{
 					OrderType:      clearstreet.RequestOrderTypeLimit,
 					Quantity:       "100",
@@ -305,7 +305,7 @@ func TestV1OrderSubmitOrders(t *testing.T) {
 		context.TODO(),
 		0,
 		clearstreet.V1OrderSubmitOrdersParams{
-			Orders: []clearstreet.V1OrderSubmitOrdersParamsOrderUnion{{
+			Orders: []clearstreet.OrderSubmissionRequestUnionParam{{
 				OfNewOrderRequest: &clearstreet.NewOrderRequestParam{
 					OrderType:      clearstreet.RequestOrderTypeLimit,
 					Quantity:       "1",

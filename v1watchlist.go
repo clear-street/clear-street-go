@@ -13,6 +13,7 @@ import (
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
 	"github.com/clear-street/clear-street-go/internal/apiquery"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -124,6 +125,40 @@ type AddWatchlistItemData struct {
 // Returns the unmodified JSON received from the API
 func (r AddWatchlistItemData) RawJSON() string { return r.JSON.raw }
 func (r *AddWatchlistItemData) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Request to add an instrument to a watchlist
+//
+// The property InstrumentID is required.
+type AddWatchlistItemRequestParam struct {
+	// Instrument ID (UUID) or symbol (equity ticker or OSI option symbol).
+	InstrumentID InstrumentIDOrSymbol `json:"instrument_id" api:"required"`
+	paramObj
+}
+
+func (r AddWatchlistItemRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow AddWatchlistItemRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *AddWatchlistItemRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Create watchlist request payload.
+//
+// The property Name is required.
+type CreateWatchlistRequestParam struct {
+	// The desired watchlist name.
+	Name string `json:"name" api:"required"`
+	paramObj
+}
+
+func (r CreateWatchlistRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow CreateWatchlistRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CreateWatchlistRequestParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -315,28 +350,26 @@ func (r *V1WatchlistGetWatchlistsResponse) UnmarshalJSON(data []byte) error {
 }
 
 type V1WatchlistAddWatchlistItemParams struct {
-	// Instrument ID (UUID) or symbol (equity ticker or OSI option symbol).
-	InstrumentID InstrumentIDOrSymbol `json:"instrument_id" api:"required"`
+	// Request to add an instrument to a watchlist
+	AddWatchlistItemRequest AddWatchlistItemRequestParam
 	paramObj
 }
 
 func (r V1WatchlistAddWatchlistItemParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1WatchlistAddWatchlistItemParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.AddWatchlistItemRequest)
 }
 func (r *V1WatchlistAddWatchlistItemParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
 type V1WatchlistNewWatchlistParams struct {
-	// The desired watchlist name.
-	Name string `json:"name" api:"required"`
+	// Create watchlist request payload.
+	CreateWatchlistRequest CreateWatchlistRequestParam
 	paramObj
 }
 
 func (r V1WatchlistNewWatchlistParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1WatchlistNewWatchlistParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateWatchlistRequest)
 }
 func (r *V1WatchlistNewWatchlistParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)

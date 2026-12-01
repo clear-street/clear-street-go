@@ -26,9 +26,11 @@ func TestV1OmniAIEntitlementNewEntitlements(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.OmniAI.Entitlements.NewEntitlements(context.TODO(), clearstreet.V1OmniAIEntitlementNewEntitlementsParams{
-		AccountIDs:       []int64{100019, 100021},
-		AgreementID:      "01JZ0000000000000000000000",
-		EntitlementCodes: []clearstreet.EntitlementCode{clearstreet.EntitlementCodeOmniAccountData},
+		CreateEntitlementsRequest: clearstreet.CreateEntitlementsRequestParam{
+			AccountIDs:       []int64{100019, 100021},
+			AgreementID:      "01JZ0000000000000000000000",
+			EntitlementCodes: []clearstreet.EntitlementCode{clearstreet.EntitlementCodeOmniAccountData},
+		},
 	})
 	if err != nil {
 		var apierr *clearstreet.Error
@@ -144,8 +146,10 @@ func TestV1OmniAIEntitlementOptOutEntitlements(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.OmniAI.Entitlements.OptOutEntitlements(context.TODO(), clearstreet.V1OmniAIEntitlementOptOutEntitlementsParams{
-		AccountIDs:       []int64{100019, 100021},
-		EntitlementCodes: []clearstreet.EntitlementCode{clearstreet.EntitlementCodeOmniAccountData},
+		OptOutEntitlementsRequest: clearstreet.OptOutEntitlementsRequestParam{
+			AccountIDs:       []int64{100019, 100021},
+			EntitlementCodes: []clearstreet.EntitlementCode{clearstreet.EntitlementCodeOmniAccountData},
+		},
 	})
 	if err != nil {
 		var apierr *clearstreet.Error

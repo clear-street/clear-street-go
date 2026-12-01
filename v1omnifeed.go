@@ -11,6 +11,7 @@ import (
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
 	"github.com/clear-street/clear-street-go/internal/apiquery"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -80,6 +81,37 @@ func (r *V1OmniFeedService) PostFeedEvent(ctx context.Context, body V1OmniFeedPo
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, nil, opts...)
 	return err
 }
+
+// One interaction with one feed item.
+//
+// The properties ItemID, Type are required.
+type FeedEventParam struct {
+	// The feed item the event concerns.
+	ItemID string `json:"item_id" api:"required" format:"uuid"`
+	// What happened.
+	//
+	// Any of "seen", "click", "upvote", "downvote".
+	Type FeedEventType `json:"type,omitzero" api:"required"`
+	paramObj
+}
+
+func (r FeedEventParam) MarshalJSON() (data []byte, err error) {
+	type shadow FeedEventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *FeedEventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// What the caller did with a feed item.
+type FeedEventType string
+
+const (
+	FeedEventTypeSeen     FeedEventType = "seen"
+	FeedEventTypeClick    FeedEventType = "click"
+	FeedEventTypeUpvote   FeedEventType = "upvote"
+	FeedEventTypeDownvote FeedEventType = "downvote"
+)
 
 // One item in the caller's feed.
 type FeedItem struct {
@@ -188,6 +220,23 @@ func (r *FeedPage) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// A feed event to record.
+//
+// The property Event is required.
+type PostFeedEventRequestParam struct {
+	// The event to record.
+	Event FeedEventParam `json:"event,omitzero" api:"required"`
+	paramObj
+}
+
+func (r PostFeedEventRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow PostFeedEventRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *PostFeedEventRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 type V1OmniFeedGetFeedResponse struct {
 	// One page of the caller's feed.
 	Data FeedPage `json:"data" api:"required"`
@@ -227,42 +276,14 @@ func (r V1OmniFeedGetFeedParams) URLQuery() (v url.Values, err error) {
 }
 
 type V1OmniFeedPostFeedEventParams struct {
-	// The event to record.
-	Event V1OmniFeedPostFeedEventParamsEvent `json:"event,omitzero" api:"required"`
+	// A feed event to record.
+	PostFeedEventRequest PostFeedEventRequestParam
 	paramObj
 }
 
 func (r V1OmniFeedPostFeedEventParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniFeedPostFeedEventParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.PostFeedEventRequest)
 }
 func (r *V1OmniFeedPostFeedEventParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
-}
-
-// The event to record.
-//
-// The properties ItemID, Type are required.
-type V1OmniFeedPostFeedEventParamsEvent struct {
-	// The feed item the event concerns.
-	ItemID string `json:"item_id" api:"required" format:"uuid"`
-	// What happened.
-	//
-	// Any of "seen", "click", "upvote", "downvote".
-	Type string `json:"type,omitzero" api:"required"`
-	paramObj
-}
-
-func (r V1OmniFeedPostFeedEventParamsEvent) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniFeedPostFeedEventParamsEvent
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1OmniFeedPostFeedEventParamsEvent) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-func init() {
-	apijson.RegisterFieldValidator[V1OmniFeedPostFeedEventParamsEvent](
-		"type", "seen", "click", "upvote", "downvote",
-	)
 }

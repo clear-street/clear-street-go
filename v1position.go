@@ -126,6 +126,21 @@ func (r *V1PositionService) SubmitPositionInstructions(ctx context.Context, acco
 	return res, err
 }
 
+type ClosePositionRequestParam struct {
+	// Whether to cancel existing open orders for the position before submitting
+	// closing orders.
+	CancelOrders param.Opt[bool] `json:"cancel_orders,omitzero"`
+	paramObj
+}
+
+func (r ClosePositionRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow ClosePositionRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ClosePositionRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Represents a holding of a particular instrument in an account
 type Position struct {
 	// The account this position belongs to
@@ -370,6 +385,35 @@ const (
 	PositionInstructionStatusUnknown         PositionInstructionStatus = "UNKNOWN"
 )
 
+// A position instruction to submit.
+//
+// Use `DELETE /accounts/{account_id}/positions/instructions/{instruction_id}` to
+// cancel an outstanding instruction.
+//
+// The properties InstructionType, InstrumentID, Quantity are required.
+type PositionInstructionSubmissionRequestParam struct {
+	// The action to take.
+	//
+	// Any of "EXERCISE", "DO_NOT_EXERCISE", "CONTRARY_EXERCISE".
+	InstructionType PositionInstructionType `json:"instruction_type,omitzero" api:"required"`
+	// Identifier of the options contract to act on. Unknown ids return 404.
+	InstrumentID string `json:"instrument_id" api:"required" format:"uuid"`
+	// Number of contracts to include in the instruction.
+	Quantity string `json:"quantity" api:"required"`
+	// Caller-supplied idempotency key. Echoed on the response. The server generates a
+	// unique id when omitted.
+	ClientInstructionID param.Opt[string] `json:"client_instruction_id,omitzero"`
+	paramObj
+}
+
+func (r PositionInstructionSubmissionRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow PositionInstructionSubmissionRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *PositionInstructionSubmissionRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // The action to take against an options position.
 type PositionInstructionType string
 
@@ -498,31 +542,25 @@ type V1PositionCancelPositionInstructionParams struct {
 }
 
 type V1PositionClosePositionParams struct {
-	AccountID int64 `path:"account_id" api:"required" json:"-"`
-	// Whether to cancel existing open orders for the position before submitting
-	// closing orders.
-	CancelOrders param.Opt[bool] `json:"cancel_orders,omitzero"`
+	AccountID            int64 `path:"account_id" api:"required" json:"-"`
+	ClosePositionRequest ClosePositionRequestParam
 	paramObj
 }
 
 func (r V1PositionClosePositionParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1PositionClosePositionParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.ClosePositionRequest)
 }
 func (r *V1PositionClosePositionParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
 type V1PositionClosePositionsParams struct {
-	// Whether to cancel existing open orders for the position before submitting
-	// closing orders.
-	CancelOrders param.Opt[bool] `json:"cancel_orders,omitzero"`
+	ClosePositionRequest ClosePositionRequestParam
 	paramObj
 }
 
 func (r V1PositionClosePositionsParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1PositionClosePositionsParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.ClosePositionRequest)
 }
 func (r *V1PositionClosePositionsParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
@@ -617,7 +655,7 @@ const (
 )
 
 type V1PositionSubmitPositionInstructionsParams struct {
-	Instructions []V1PositionSubmitPositionInstructionsParamsInstruction
+	Instructions []PositionInstructionSubmissionRequestParam
 	paramObj
 }
 
@@ -625,34 +663,5 @@ func (r V1PositionSubmitPositionInstructionsParams) MarshalJSON() (data []byte, 
 	return shimjson.Marshal(r.Instructions)
 }
 func (r *V1PositionSubmitPositionInstructionsParams) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// A position instruction to submit.
-//
-// Use `DELETE /accounts/{account_id}/positions/instructions/{instruction_id}` to
-// cancel an outstanding instruction.
-//
-// The properties InstructionType, InstrumentID, Quantity are required.
-type V1PositionSubmitPositionInstructionsParamsInstruction struct {
-	// The action to take.
-	//
-	// Any of "EXERCISE", "DO_NOT_EXERCISE", "CONTRARY_EXERCISE".
-	InstructionType PositionInstructionType `json:"instruction_type,omitzero" api:"required"`
-	// Identifier of the options contract to act on. Unknown ids return 404.
-	InstrumentID string `json:"instrument_id" api:"required" format:"uuid"`
-	// Number of contracts to include in the instruction.
-	Quantity string `json:"quantity" api:"required"`
-	// Caller-supplied idempotency key. Echoed on the response. The server generates a
-	// unique id when omitted.
-	ClientInstructionID param.Opt[string] `json:"client_instruction_id,omitzero"`
-	paramObj
-}
-
-func (r V1PositionSubmitPositionInstructionsParamsInstruction) MarshalJSON() (data []byte, err error) {
-	type shadow V1PositionSubmitPositionInstructionsParamsInstruction
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1PositionSubmitPositionInstructionsParamsInstruction) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }

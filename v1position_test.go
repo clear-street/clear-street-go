@@ -57,8 +57,10 @@ func TestV1PositionClosePositionWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"x",
 		clearstreet.V1PositionClosePositionParams{
-			AccountID:    0,
-			CancelOrders: clearstreet.Bool(false),
+			AccountID: 0,
+			ClosePositionRequest: clearstreet.ClosePositionRequestParam{
+				CancelOrders: clearstreet.Bool(false),
+			},
 		},
 	)
 	if err != nil {
@@ -86,7 +88,9 @@ func TestV1PositionClosePositionsWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		0,
 		clearstreet.V1PositionClosePositionsParams{
-			CancelOrders: clearstreet.Bool(false),
+			ClosePositionRequest: clearstreet.ClosePositionRequestParam{
+				CancelOrders: clearstreet.Bool(false),
+			},
 		},
 	)
 	if err != nil {
@@ -176,7 +180,7 @@ func TestV1PositionSubmitPositionInstructions(t *testing.T) {
 		context.TODO(),
 		0,
 		clearstreet.V1PositionSubmitPositionInstructionsParams{
-			Instructions: []clearstreet.V1PositionSubmitPositionInstructionsParamsInstruction{{
+			Instructions: []clearstreet.PositionInstructionSubmissionRequestParam{{
 				InstructionType:     clearstreet.PositionInstructionTypeExercise,
 				InstrumentID:        "0195f6d0-a1b2-7c3d-8e4f-5a6b7c8d9e02",
 				Quantity:            "1",

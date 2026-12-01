@@ -57,10 +57,12 @@ func TestV1OmniAIMessageSubmitFeedbackWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
 		clearstreet.V1OmniAIMessageSubmitFeedbackParams{
-			Score:     0,
-			AccountID: clearstreet.Int(1),
-			Comment:   clearstreet.String("comment"),
-			Metadata:  map[string]any{},
+			CreateFeedbackRequest: clearstreet.CreateFeedbackRequestParam{
+				Score:     0,
+				AccountID: clearstreet.Int(1),
+				Comment:   clearstreet.String("comment"),
+				Metadata:  map[string]any{},
+			},
 		},
 	)
 	if err != nil {

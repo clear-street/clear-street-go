@@ -52,9 +52,11 @@ func TestV1OmniFeedPostFeedEvent(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	err := client.V1.OmniFeed.PostFeedEvent(context.TODO(), clearstreet.V1OmniFeedPostFeedEventParams{
-		Event: clearstreet.V1OmniFeedPostFeedEventParamsEvent{
-			ItemID: "0198f3a2-4b3d-7c1e-9f2a-3b4c5d6e7f80",
-			Type:   "seen",
+		PostFeedEventRequest: clearstreet.PostFeedEventRequestParam{
+			Event: clearstreet.FeedEventParam{
+				ItemID: "0198f3a2-4b3d-7c1e-9f2a-3b4c5d6e7f80",
+				Type:   clearstreet.FeedEventTypeSeen,
+			},
 		},
 	})
 	if err != nil {

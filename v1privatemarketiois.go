@@ -13,6 +13,7 @@ import (
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
 	"github.com/clear-street/clear-street-go/internal/apiquery"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -81,6 +82,25 @@ func (r *V1PrivateMarketIoisService) UpdateIoi(ctx context.Context, ioiID string
 	path := fmt.Sprintf("v1/private-markets/iois/%s", ioiID)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPatch, path, params, &res, opts...)
 	return res, err
+}
+
+// Create an indication of interest.
+//
+// The properties NotionalAmount, OfferingID are required.
+type CreateIoiRequestParam struct {
+	NotionalAmount string `json:"notional_amount" api:"required"`
+	OfferingID     string `json:"offering_id" api:"required" format:"uuid"`
+	// Required only when the offering's attached SPV has an NDA agreement.
+	NdaAcceptance NdaAcceptanceRequestParam `json:"nda_acceptance,omitzero"`
+	paramObj
+}
+
+func (r CreateIoiRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow CreateIoiRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CreateIoiRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 // Company identity embedded in an IOI list item.
@@ -180,6 +200,27 @@ func (r *IoiResource) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Explicit electronic acceptance of the NDA rendered by the client.
+//
+// The properties Accepted, AgreementID, AuthorityConfirmed are required.
+type NdaAcceptanceRequestParam struct {
+	// Must be true; confirms affirmative assent.
+	Accepted bool `json:"accepted" api:"required"`
+	// Exact agreement id returned by offering detail.
+	AgreementID string `json:"agreement_id" api:"required" format:"uuid"`
+	// Must be true; confirms the signer may bind the account-holder entity.
+	AuthorityConfirmed bool `json:"authority_confirmed" api:"required"`
+	paramObj
+}
+
+func (r NdaAcceptanceRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow NdaAcceptanceRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NdaAcceptanceRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Public evidence that an NDA version was accepted. Signing IP and other
 // provenance remain audit-only and are never returned by this API.
 type NdaAcceptanceResource struct {
@@ -199,6 +240,25 @@ type NdaAcceptanceResource struct {
 // Returns the unmodified JSON received from the API
 func (r NdaAcceptanceResource) RawJSON() string { return r.JSON.raw }
 func (r *NdaAcceptanceResource) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Update an indication of interest.
+//
+// The property NotionalAmount is required.
+type UpdateIoiRequestParam struct {
+	NotionalAmount string `json:"notional_amount" api:"required"`
+	// Required when the SPV's current NDA version is newer than the IOI's latest
+	// acceptance. Irrelevant acceptances are rejected.
+	NdaAcceptance NdaAcceptanceRequestParam `json:"nda_acceptance,omitzero"`
+	paramObj
+}
+
+func (r UpdateIoiRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow UpdateIoiRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *UpdateIoiRequestParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -256,17 +316,14 @@ func (r *V1PrivateMarketIoisUpdateIoiResponse) UnmarshalJSON(data []byte) error 
 }
 
 type V1PrivateMarketIoisNewIoiParams struct {
-	AccountID      int64  `query:"account_id" api:"required" json:"-"`
-	NotionalAmount string `json:"notional_amount" api:"required"`
-	OfferingID     string `json:"offering_id" api:"required" format:"uuid"`
-	// Required only when the offering's attached SPV has an NDA agreement.
-	NdaAcceptance V1PrivateMarketIoisNewIoiParamsNdaAcceptance `json:"nda_acceptance,omitzero"`
+	AccountID int64 `query:"account_id" api:"required" json:"-"`
+	// Create an indication of interest.
+	CreateIoiRequest CreateIoiRequestParam
 	paramObj
 }
 
 func (r V1PrivateMarketIoisNewIoiParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1PrivateMarketIoisNewIoiParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateIoiRequest)
 }
 func (r *V1PrivateMarketIoisNewIoiParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
@@ -279,27 +336,6 @@ func (r V1PrivateMarketIoisNewIoiParams) URLQuery() (v url.Values, err error) {
 		ArrayFormat:  apiquery.ArrayQueryFormatComma,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,
 	})
-}
-
-// Required only when the offering's attached SPV has an NDA agreement.
-//
-// The properties Accepted, AgreementID, AuthorityConfirmed are required.
-type V1PrivateMarketIoisNewIoiParamsNdaAcceptance struct {
-	// Must be true; confirms affirmative assent.
-	Accepted bool `json:"accepted" api:"required"`
-	// Exact agreement id returned by offering detail.
-	AgreementID string `json:"agreement_id" api:"required" format:"uuid"`
-	// Must be true; confirms the signer may bind the account-holder entity.
-	AuthorityConfirmed bool `json:"authority_confirmed" api:"required"`
-	paramObj
-}
-
-func (r V1PrivateMarketIoisNewIoiParamsNdaAcceptance) MarshalJSON() (data []byte, err error) {
-	type shadow V1PrivateMarketIoisNewIoiParamsNdaAcceptance
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1PrivateMarketIoisNewIoiParamsNdaAcceptance) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
 }
 
 type V1PrivateMarketIoisDeleteIoiParams struct {
@@ -331,17 +367,14 @@ func (r V1PrivateMarketIoisGetIoisParams) URLQuery() (v url.Values, err error) {
 }
 
 type V1PrivateMarketIoisUpdateIoiParams struct {
-	AccountID      int64  `query:"account_id" api:"required" json:"-"`
-	NotionalAmount string `json:"notional_amount" api:"required"`
-	// Required when the SPV's current NDA version is newer than the IOI's latest
-	// acceptance. Irrelevant acceptances are rejected.
-	NdaAcceptance V1PrivateMarketIoisUpdateIoiParamsNdaAcceptance `json:"nda_acceptance,omitzero"`
+	AccountID int64 `query:"account_id" api:"required" json:"-"`
+	// Update an indication of interest.
+	UpdateIoiRequest UpdateIoiRequestParam
 	paramObj
 }
 
 func (r V1PrivateMarketIoisUpdateIoiParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1PrivateMarketIoisUpdateIoiParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.UpdateIoiRequest)
 }
 func (r *V1PrivateMarketIoisUpdateIoiParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
@@ -354,26 +387,4 @@ func (r V1PrivateMarketIoisUpdateIoiParams) URLQuery() (v url.Values, err error)
 		ArrayFormat:  apiquery.ArrayQueryFormatComma,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,
 	})
-}
-
-// Required when the SPV's current NDA version is newer than the IOI's latest
-// acceptance. Irrelevant acceptances are rejected.
-//
-// The properties Accepted, AgreementID, AuthorityConfirmed are required.
-type V1PrivateMarketIoisUpdateIoiParamsNdaAcceptance struct {
-	// Must be true; confirms affirmative assent.
-	Accepted bool `json:"accepted" api:"required"`
-	// Exact agreement id returned by offering detail.
-	AgreementID string `json:"agreement_id" api:"required" format:"uuid"`
-	// Must be true; confirms the signer may bind the account-holder entity.
-	AuthorityConfirmed bool `json:"authority_confirmed" api:"required"`
-	paramObj
-}
-
-func (r V1PrivateMarketIoisUpdateIoiParamsNdaAcceptance) MarshalJSON() (data []byte, err error) {
-	type shadow V1PrivateMarketIoisUpdateIoiParamsNdaAcceptance
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1PrivateMarketIoisUpdateIoiParamsNdaAcceptance) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
 }

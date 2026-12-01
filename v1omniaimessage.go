@@ -12,6 +12,7 @@ import (
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
 	"github.com/clear-street/clear-street-go/internal/apiquery"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -73,6 +74,27 @@ func (r *V1OmniAIMessageService) SubmitFeedback(ctx context.Context, messageID s
 	path := fmt.Sprintf("v1/omni-ai/messages/%s/feedback", messageID)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
 	return res, err
+}
+
+// The property Score is required.
+type CreateFeedbackRequestParam struct {
+	// Feedback score (-1, 0, +1 or 1-5).
+	Score int64 `json:"score" api:"required"`
+	// Optional selection. Feedback always uses the thread's linked account.
+	AccountID param.Opt[int64] `json:"account_id,omitzero"`
+	// Optional feedback comment
+	Comment param.Opt[string] `json:"comment,omitzero"`
+	// Optional metadata
+	Metadata any `json:"metadata,omitzero"`
+	paramObj
+}
+
+func (r CreateFeedbackRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow CreateFeedbackRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CreateFeedbackRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 type CreateFeedbackResponse struct {
@@ -148,20 +170,12 @@ func (r V1OmniAIMessageGetMessageByIDParams) URLQuery() (v url.Values, err error
 }
 
 type V1OmniAIMessageSubmitFeedbackParams struct {
-	// Feedback score (-1, 0, +1 or 1-5).
-	Score int64 `json:"score" api:"required"`
-	// Optional selection. Feedback always uses the thread's linked account.
-	AccountID param.Opt[int64] `json:"account_id,omitzero"`
-	// Optional feedback comment
-	Comment param.Opt[string] `json:"comment,omitzero"`
-	// Optional metadata
-	Metadata any `json:"metadata,omitzero"`
+	CreateFeedbackRequest CreateFeedbackRequestParam
 	paramObj
 }
 
 func (r V1OmniAIMessageSubmitFeedbackParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniAIMessageSubmitFeedbackParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateFeedbackRequest)
 }
 func (r *V1OmniAIMessageSubmitFeedbackParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)

@@ -14,6 +14,7 @@ import (
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
 	"github.com/clear-street/clear-street-go/internal/apiquery"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -220,6 +221,38 @@ func (r *ContextItemParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Thread creation mode.
+type ConversationMode string
+
+const (
+	ConversationModeInstant      ConversationMode = "instant"
+	ConversationModeDeepInsights ConversationMode = "deep_insights"
+)
+
+// Continue-thread message creation request body.
+//
+// The property Text is required.
+type CreateMessageRequestParam struct {
+	Text string `json:"text" api:"required"`
+	// Selected account for creation or the first account-linked turn. Omit for an
+	// unlinked conversation. An existing account link remains authoritative even when
+	// another account is selected.
+	AccountID    param.Opt[int64] `json:"account_id,omitzero"`
+	Capabilities []Capability     `json:"capabilities,omitzero"`
+	// Snapshots for this instant-chat message. Omission does not remove earlier
+	// attachments.
+	Context TurnContextParam `json:"context,omitzero"`
+	paramObj
+}
+
+func (r CreateMessageRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow CreateMessageRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CreateMessageRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Response payload for continuing a thread with a new message.
 type CreateMessageResponse struct {
 	ResponseID    string `json:"response_id" api:"required" format:"uuid"`
@@ -243,6 +276,36 @@ type CreateMessageResponse struct {
 // Returns the unmodified JSON received from the API
 func (r CreateMessageResponse) RawJSON() string { return r.JSON.raw }
 func (r *CreateMessageResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Create-thread request body.
+//
+// The property Type is required.
+type CreateThreadRequestParam struct {
+	// Thread creation mode.
+	//
+	// Any of "instant", "deep_insights".
+	Type ConversationMode `json:"type,omitzero" api:"required"`
+	// Selected account for creation or the first account-linked turn. Omit for an
+	// unlinked conversation. An existing account link remains authoritative even when
+	// another account is selected.
+	AccountID    param.Opt[int64]  `json:"account_id,omitzero"`
+	Text         param.Opt[string] `json:"text,omitzero"`
+	Thesis       param.Opt[string] `json:"thesis,omitzero"`
+	Capabilities []Capability      `json:"capabilities,omitzero"`
+	// Snapshots for the first instant-chat message. Omit to attach no new context.
+	Context TurnContextParam `json:"context,omitzero"`
+	// Deep-insights target payload.
+	Target DeepInsightsTargetParam `json:"target,omitzero"`
+	paramObj
+}
+
+func (r CreateThreadRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow CreateThreadRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CreateThreadRequestParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -271,6 +334,33 @@ func (r CreateThreadResponse) RawJSON() string { return r.JSON.raw }
 func (r *CreateThreadResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
+
+// Deep-insights target payload.
+//
+// The properties Ticker, Type are required.
+type DeepInsightsTargetParam struct {
+	Ticker string `json:"ticker" api:"required"`
+	// Deep-insights target type. Launch supports ticker-only.
+	//
+	// Any of "ticker".
+	Type DeepInsightsTargetType `json:"type,omitzero" api:"required"`
+	paramObj
+}
+
+func (r DeepInsightsTargetParam) MarshalJSON() (data []byte, err error) {
+	type shadow DeepInsightsTargetParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *DeepInsightsTargetParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Deep-insights target type. Launch supports ticker-only.
+type DeepInsightsTargetType string
+
+const (
+	DeepInsightsTargetTypeTicker DeepInsightsTargetType = "ticker"
+)
 
 // Final immutable message.
 type Message struct {
@@ -783,89 +873,29 @@ func (r *V1OmniAIThreadGetThreadsResponse) UnmarshalJSON(data []byte) error {
 }
 
 type V1OmniAIThreadNewMessageParams struct {
-	Text string `json:"text" api:"required"`
-	// Selected account for creation or the first account-linked turn. Omit for an
-	// unlinked conversation. An existing account link remains authoritative even when
-	// another account is selected.
-	AccountID param.Opt[int64] `json:"account_id,omitzero"`
-	// Any of "PREFILL_ORDER", "OPEN_CHART", "OPEN_SCREENER",
-	// "OPEN_ENTITLEMENT_CONSENT", "RENDER_UI".
-	Capabilities []string `json:"capabilities,omitzero"`
-	// Snapshots for this instant-chat message. Omission does not remove earlier
-	// attachments.
-	Context TurnContextParam `json:"context,omitzero"`
+	// Continue-thread message creation request body.
+	CreateMessageRequest CreateMessageRequestParam
 	paramObj
 }
 
 func (r V1OmniAIThreadNewMessageParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniAIThreadNewMessageParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateMessageRequest)
 }
 func (r *V1OmniAIThreadNewMessageParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
 type V1OmniAIThreadNewThreadParams struct {
-	// Thread creation mode.
-	//
-	// Any of "instant", "deep_insights".
-	Type V1OmniAIThreadNewThreadParamsType `json:"type,omitzero" api:"required"`
-	// Selected account for creation or the first account-linked turn. Omit for an
-	// unlinked conversation. An existing account link remains authoritative even when
-	// another account is selected.
-	AccountID param.Opt[int64]  `json:"account_id,omitzero"`
-	Text      param.Opt[string] `json:"text,omitzero"`
-	Thesis    param.Opt[string] `json:"thesis,omitzero"`
-	// Deep-insights target payload.
-	Target V1OmniAIThreadNewThreadParamsTarget `json:"target,omitzero"`
-	// Any of "PREFILL_ORDER", "OPEN_CHART", "OPEN_SCREENER",
-	// "OPEN_ENTITLEMENT_CONSENT", "RENDER_UI".
-	Capabilities []string `json:"capabilities,omitzero"`
-	// Snapshots for the first instant-chat message. Omit to attach no new context.
-	Context TurnContextParam `json:"context,omitzero"`
+	// Create-thread request body.
+	CreateThreadRequest CreateThreadRequestParam
 	paramObj
 }
 
 func (r V1OmniAIThreadNewThreadParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniAIThreadNewThreadParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateThreadRequest)
 }
 func (r *V1OmniAIThreadNewThreadParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
-}
-
-// Thread creation mode.
-type V1OmniAIThreadNewThreadParamsType string
-
-const (
-	V1OmniAIThreadNewThreadParamsTypeInstant      V1OmniAIThreadNewThreadParamsType = "instant"
-	V1OmniAIThreadNewThreadParamsTypeDeepInsights V1OmniAIThreadNewThreadParamsType = "deep_insights"
-)
-
-// Deep-insights target payload.
-//
-// The properties Ticker, Type are required.
-type V1OmniAIThreadNewThreadParamsTarget struct {
-	Ticker string `json:"ticker" api:"required"`
-	// Deep-insights target type. Launch supports ticker-only.
-	//
-	// Any of "ticker".
-	Type string `json:"type,omitzero" api:"required"`
-	paramObj
-}
-
-func (r V1OmniAIThreadNewThreadParamsTarget) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniAIThreadNewThreadParamsTarget
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *V1OmniAIThreadNewThreadParamsTarget) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-func init() {
-	apijson.RegisterFieldValidator[V1OmniAIThreadNewThreadParamsTarget](
-		"type", "ticker",
-	)
 }
 
 type V1OmniAIThreadGetMessagesParams struct {

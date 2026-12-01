@@ -12,6 +12,7 @@ import (
 
 	"github.com/clear-street/clear-street-go/internal/apijson"
 	"github.com/clear-street/clear-street-go/internal/apiquery"
+	shimjson "github.com/clear-street/clear-street-go/internal/encoding/json"
 	"github.com/clear-street/clear-street-go/internal/requestconfig"
 	"github.com/clear-street/clear-street-go/option"
 	"github.com/clear-street/clear-street-go/packages/param"
@@ -107,6 +108,22 @@ func (r *V1OmniAIEntitlementService) OptOutEntitlements(ctx context.Context, bod
 	path := "v1/omni-ai/entitlements/opt-out"
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
 	return res, err
+}
+
+// The properties AccountIDs, AgreementID, EntitlementCodes are required.
+type CreateEntitlementsRequestParam struct {
+	AccountIDs       []int64           `json:"account_ids,omitzero" api:"required"`
+	AgreementID      string            `json:"agreement_id" api:"required"`
+	EntitlementCodes []EntitlementCode `json:"entitlement_codes,omitzero" api:"required"`
+	paramObj
+}
+
+func (r CreateEntitlementsRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow CreateEntitlementsRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CreateEntitlementsRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 type DeleteEntitlementResponse struct {
@@ -216,6 +233,21 @@ func (r *EntitlementStatusResource) UnmarshalJSON(data []byte) error {
 
 type EntitlementStatusResourceList []EntitlementStatusResource
 
+// The properties AccountIDs, EntitlementCodes are required.
+type OptOutEntitlementsRequestParam struct {
+	AccountIDs       []int64           `json:"account_ids,omitzero" api:"required"`
+	EntitlementCodes []EntitlementCode `json:"entitlement_codes,omitzero" api:"required"`
+	paramObj
+}
+
+func (r OptOutEntitlementsRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow OptOutEntitlementsRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *OptOutEntitlementsRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 type V1OmniAIEntitlementNewEntitlementsResponse struct {
 	Data EntitlementResourceList `json:"data" api:"required"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -319,15 +351,12 @@ func (r *V1OmniAIEntitlementOptOutEntitlementsResponse) UnmarshalJSON(data []byt
 }
 
 type V1OmniAIEntitlementNewEntitlementsParams struct {
-	AccountIDs       []int64           `json:"account_ids,omitzero" api:"required"`
-	AgreementID      string            `json:"agreement_id" api:"required"`
-	EntitlementCodes []EntitlementCode `json:"entitlement_codes,omitzero" api:"required"`
+	CreateEntitlementsRequest CreateEntitlementsRequestParam
 	paramObj
 }
 
 func (r V1OmniAIEntitlementNewEntitlementsParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniAIEntitlementNewEntitlementsParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.CreateEntitlementsRequest)
 }
 func (r *V1OmniAIEntitlementNewEntitlementsParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
@@ -362,14 +391,12 @@ func (r V1OmniAIEntitlementGetEntitlementsParams) URLQuery() (v url.Values, err 
 }
 
 type V1OmniAIEntitlementOptOutEntitlementsParams struct {
-	AccountIDs       []int64           `json:"account_ids,omitzero" api:"required"`
-	EntitlementCodes []EntitlementCode `json:"entitlement_codes,omitzero" api:"required"`
+	OptOutEntitlementsRequest OptOutEntitlementsRequestParam
 	paramObj
 }
 
 func (r V1OmniAIEntitlementOptOutEntitlementsParams) MarshalJSON() (data []byte, err error) {
-	type shadow V1OmniAIEntitlementOptOutEntitlementsParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.OptOutEntitlementsRequest)
 }
 func (r *V1OmniAIEntitlementOptOutEntitlementsParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)

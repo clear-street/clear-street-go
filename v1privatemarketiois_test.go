@@ -26,13 +26,15 @@ func TestV1PrivateMarketIoisNewIoiWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.PrivateMarkets.Iois.NewIoi(context.TODO(), clearstreet.V1PrivateMarketIoisNewIoiParams{
-		AccountID:      0,
-		NotionalAmount: "100000.00",
-		OfferingID:     "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
-		NdaAcceptance: clearstreet.V1PrivateMarketIoisNewIoiParamsNdaAcceptance{
-			Accepted:           true,
-			AgreementID:        "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
-			AuthorityConfirmed: true,
+		AccountID: 0,
+		CreateIoiRequest: clearstreet.CreateIoiRequestParam{
+			NotionalAmount: "100000.00",
+			OfferingID:     "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
+			NdaAcceptance: clearstreet.NdaAcceptanceRequestParam{
+				Accepted:           true,
+				AgreementID:        "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
+				AuthorityConfirmed: true,
+			},
 		},
 	})
 	if err != nil {
@@ -112,12 +114,14 @@ func TestV1PrivateMarketIoisUpdateIoiWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
 		clearstreet.V1PrivateMarketIoisUpdateIoiParams{
-			AccountID:      0,
-			NotionalAmount: "125000.00",
-			NdaAcceptance: clearstreet.V1PrivateMarketIoisUpdateIoiParamsNdaAcceptance{
-				Accepted:           true,
-				AgreementID:        "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
-				AuthorityConfirmed: true,
+			AccountID: 0,
+			UpdateIoiRequest: clearstreet.UpdateIoiRequestParam{
+				NotionalAmount: "125000.00",
+				NdaAcceptance: clearstreet.NdaAcceptanceRequestParam{
+					Accepted:           true,
+					AgreementID:        "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
+					AuthorityConfirmed: true,
+				},
 			},
 		},
 	)

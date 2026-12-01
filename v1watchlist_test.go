@@ -29,7 +29,9 @@ func TestV1WatchlistAddWatchlistItem(t *testing.T) {
 		context.TODO(),
 		"550e8400-e29b-41d4-a716-446655440000",
 		clearstreet.V1WatchlistAddWatchlistItemParams{
-			InstrumentID: "x",
+			AddWatchlistItemRequest: clearstreet.AddWatchlistItemRequestParam{
+				InstrumentID: "x",
+			},
 		},
 	)
 	if err != nil {
@@ -54,7 +56,9 @@ func TestV1WatchlistNewWatchlist(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.Watchlist.NewWatchlist(context.TODO(), clearstreet.V1WatchlistNewWatchlistParams{
-		Name: "name",
+		CreateWatchlistRequest: clearstreet.CreateWatchlistRequestParam{
+			Name: "name",
+		},
 	})
 	if err != nil {
 		var apierr *clearstreet.Error
