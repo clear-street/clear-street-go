@@ -690,10 +690,6 @@ type NonTradeActivity struct {
 	Currency string `json:"currency" api:"required"`
 	// Effective date for the activity
 	EffectiveDate time.Time `json:"effective_date" api:"required" format:"date"`
-	// The security type.
-	//
-	// Any of "COMMON_STOCK", "INDEX", "OPTION", "CASH", "EVENT_CONTRACT".
-	InstrumentType SecurityType `json:"instrument_type" api:"required"`
 	// Memo
 	Memo string `json:"memo" api:"required"`
 	// Quantity change in the instrument.
@@ -709,6 +705,11 @@ type NonTradeActivity struct {
 	// Instrument identifier. Omitted when the activity has no single resolvable
 	// instrument.
 	InstrumentID string `json:"instrument_id" api:"nullable" format:"uuid"`
+	// The security type. Omitted when the activity has no single resolvable
+	// instrument.
+	//
+	// Any of "COMMON_STOCK", "INDEX", "OPTION", "CASH", "EVENT_CONTRACT".
+	InstrumentType SecurityType `json:"instrument_type" api:"nullable"`
 	// Reference ID for the activity, in ULID format. Present only on records where
 	// activity state is 'settled'. When a activity is cancelled, the cancelation
 	// record is pointing at this reference_id.
@@ -726,12 +727,12 @@ type NonTradeActivity struct {
 		CreatedAt            respjson.Field
 		Currency             respjson.Field
 		EffectiveDate        respjson.Field
-		InstrumentType       respjson.Field
 		Memo                 respjson.Field
 		Qty                  respjson.Field
 		State                respjson.Field
 		CancelledReferenceID respjson.Field
 		InstrumentID         respjson.Field
+		InstrumentType       respjson.Field
 		ReferenceID          respjson.Field
 		Symbol               respjson.Field
 		ExtraFields          map[string]respjson.Field
