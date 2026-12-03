@@ -169,13 +169,10 @@ type MarketDataSnapshot struct {
 	// Display symbol for the security.
 	Symbol string `json:"symbol" api:"required"`
 	// Cumulative traded volume reported on the most recent trade, in shares for
-	// equities or contracts for options. Absent when no trade is available.
-	//
-	// Deprecated: use `session.cumulative_volume`, the same value from the same
-	// source. When a null/undefined value is observed, it indicates that there is no
-	// available data.
-	//
-	// Deprecated: deprecated
+	// equities or contracts for options. Reflects the current session, except for
+	// instruments that report their total traded over their life. Absent when no trade
+	// is available. When a null/undefined value is observed, it indicates that there
+	// is no available data.
 	CumulativeVolume int64 `json:"cumulative_volume" api:"nullable"`
 	// Theoretical price and Greeks for option instruments. `None` for equities, and
 	// for options whose Greeks have not yet been observed When a null/undefined value
