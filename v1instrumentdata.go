@@ -1444,13 +1444,55 @@ type V1InstrumentDataGetAllInstrumentEventsParams struct {
 	// Filter by instrument. Comma-separated instrument IDs (UUID) or symbols (equity
 	// tickers or OSI option symbols). Example:
 	// `instrument_ids=550e8400-e29b-41d4-a716-446655440000,AAPL`.
-	InstrumentIDs []InstrumentIDOrSymbol `query:"instrument_ids,omitzero" json:"-"`
+	InstrumentIDs []InstrumentIDOrSymbol                                `query:"instrument_ids,omitzero" json:"-"`
+	MarketCap     V1InstrumentDataGetAllInstrumentEventsParamsMarketCap `query:"market_cap,omitzero" json:"-"`
 	paramObj
 }
 
 // URLQuery serializes [V1InstrumentDataGetAllInstrumentEventsParams]'s query
 // parameters as `url.Values`.
 func (r V1InstrumentDataGetAllInstrumentEventsParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type V1InstrumentDataGetAllInstrumentEventsParamsMarketCap struct {
+	// Return only rows where the instrument's current market cap in USD is strictly
+	// greater than the given value. Events for instruments with no market cap are
+	// excluded. Market cap is refreshed from fundamentals, not live. Send a plain
+	// non-negative number (no scientific notation). See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for combining bounds. Returns 400 if the resulting range is inverted.
+	Gt param.Opt[float64] `query:"gt,omitzero" json:"-"`
+	// Return only rows where the instrument's current market cap in USD is greater
+	// than or equal to the given value. Events for instruments with no market cap are
+	// excluded. Market cap is refreshed from fundamentals, not live. Send a plain
+	// non-negative number (no scientific notation). See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for combining bounds. Returns 400 if the resulting range is inverted.
+	Gte param.Opt[float64] `query:"gte,omitzero" json:"-"`
+	// Return only rows where the instrument's current market cap in USD is strictly
+	// less than the given value. Events for instruments with no market cap are
+	// excluded. Market cap is refreshed from fundamentals, not live. Send a plain
+	// non-negative number (no scientific notation). See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for combining bounds. Returns 400 if the resulting range is inverted.
+	Lt param.Opt[float64] `query:"lt,omitzero" json:"-"`
+	// Return only rows where the instrument's current market cap in USD is less than
+	// or equal to the given value. Events for instruments with no market cap are
+	// excluded. Market cap is refreshed from fundamentals, not live. Send a plain
+	// non-negative number (no scientific notation). See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for combining bounds. Returns 400 if the resulting range is inverted.
+	Lte param.Opt[float64] `query:"lte,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [V1InstrumentDataGetAllInstrumentEventsParamsMarketCap]'s
+// query parameters as `url.Values`.
+func (r V1InstrumentDataGetAllInstrumentEventsParamsMarketCap) URLQuery() (v url.Values, err error) {
 	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
 		ArrayFormat:  apiquery.ArrayQueryFormatComma,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,

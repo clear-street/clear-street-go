@@ -186,9 +186,21 @@ type Position struct {
 	// percentage of the baseline value (range: 0-100). When a null/undefined value is
 	// observed, it indicates that there is no available data.
 	DailyUnrealizedPnlPct string `json:"daily_unrealized_pnl_pct" api:"nullable"`
+	// > **Alpha** — this field is experimental and may change or be removed at any
+	// > time.
+	//
+	// Event code of an event contract position; absent for other instrument types.
+	// When a null/undefined value is observed, it indicates it does not apply.
+	EventCode string `json:"event_code" api:"nullable"`
 	// The current market price of the instrument When a null/undefined value is
 	// observed, it indicates that there is no available data.
 	InstrumentPrice string `json:"instrument_price" api:"nullable"`
+	// > **Alpha** — this field is experimental and may change or be removed at any
+	// > time.
+	//
+	// Series code of an event contract position; absent for other instrument types.
+	// When a null/undefined value is observed, it indicates it does not apply.
+	SeriesCode string `json:"series_code" api:"nullable"`
 	// Identifier of the underlying instrument, when available When a null/undefined
 	// value is observed, it indicates it does not apply.
 	UnderlyingInstrumentID string `json:"underlying_instrument_id" api:"nullable" format:"uuid"`
@@ -222,7 +234,9 @@ type Position struct {
 		DailyRealizedPnl         respjson.Field
 		DailyUnrealizedPnl       respjson.Field
 		DailyUnrealizedPnlPct    respjson.Field
+		EventCode                respjson.Field
 		InstrumentPrice          respjson.Field
+		SeriesCode               respjson.Field
 		UnderlyingInstrumentID   respjson.Field
 		UnderlyingInstrumentType respjson.Field
 		UnrealizedPnl            respjson.Field
@@ -594,12 +608,26 @@ type V1PositionGetPositionsParams struct {
 	// Token for retrieving the next or previous page of results. Contains encoded
 	// pagination state; when provided, page_size is ignored.
 	PageToken param.Opt[string] `query:"page_token,omitzero" format:"byte" json:"-"`
+	// > **Alpha** — this parameter is experimental and may change or be removed at any
+	// > time.
+	//
+	// Comma-separated event codes. Returns only event contract positions in these
+	// events, or in the series in `series_codes`. Matched case-insensitively; unknown
+	// codes match nothing.
+	EventCodes []string `query:"event_codes,omitzero" json:"-"`
 	// Comma-separated instrument identifiers
 	InstrumentIDs []string `query:"instrument_ids,omitzero" format:"uuid" json:"-"`
 	// Instrument type filter (e.g., COMMON_STOCK, OPTION)
 	//
 	// Any of "COMMON_STOCK", "INDEX", "OPTION", "CASH", "EVENT_CONTRACT".
 	InstrumentType V1PositionGetPositionsParamsInstrumentType `query:"instrument_type,omitzero" json:"-"`
+	// > **Alpha** — this parameter is experimental and may change or be removed at any
+	// > time.
+	//
+	// Comma-separated series codes. Returns only event contract positions in these
+	// series, or in the events in `event_codes`. Matched case-insensitively; unknown
+	// codes match nothing.
+	SeriesCodes []string `query:"series_codes,omitzero" json:"-"`
 	// Field to sort by
 	//
 	// Any of "SYMBOL", "INSTRUMENT_TYPE", "QUANTITY", "MARKET_VALUE", "POSITION_TYPE",

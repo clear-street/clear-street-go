@@ -188,7 +188,8 @@ type MarketHoursDetail struct {
 	Market MarketType `json:"market" api:"required"`
 	// Human-readable market name
 	MarketName string `json:"market_name" api:"required"`
-	// Next trading day's session schedules (without time_until fields)
+	// Next trading day's session schedules, with time_until fields when `date` is
+	// today
 	NextSessions TradingSessions `json:"next_sessions" api:"required"`
 	// Market status information
 	Status MarketStatus `json:"status" api:"required"`
@@ -227,6 +228,7 @@ const (
 	MarketSessionTypePreMarket  MarketSessionType = "pre_market"
 	MarketSessionTypeRegular    MarketSessionType = "regular"
 	MarketSessionTypeAfterHours MarketSessionType = "after_hours"
+	MarketSessionTypeWeekend    MarketSessionType = "weekend"
 )
 
 // Market status information
@@ -240,15 +242,31 @@ type MarketStatus struct {
 	// Current session type if market is open, null if closed When a null/undefined
 	// value is observed, it indicates it does not apply.
 	//
-	// Any of "overnight", "pre_market", "regular", "after_hours".
+	// Any of "overnight", "pre_market", "regular", "after_hours", "weekend".
 	CurrentSession MarketSessionType `json:"current_session" api:"nullable"`
+	// Schedule of `current_session`, wherever it falls in `today_sessions` or
+	// `next_sessions`. Null if the market is closed or `date` is not today. When a
+	// null/undefined value is observed, it indicates it does not apply.
+	CurrentSessionWindow SessionSchedule `json:"current_session_window" api:"nullable"`
+	// The next session to open. Null if `date` is not today. When a null/undefined
+	// value is observed, it indicates it does not apply.
+	//
+	// Any of "overnight", "pre_market", "regular", "after_hours", "weekend".
+	NextSession MarketSessionType `json:"next_session" api:"nullable"`
+	// Schedule of `next_session`, wherever it falls in `today_sessions` or
+	// `next_sessions`. Null if `date` is not today. When a null/undefined value is
+	// observed, it indicates it does not apply.
+	NextSessionWindow SessionSchedule `json:"next_session_window" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		DayType        respjson.Field
-		IsOpen         respjson.Field
-		CurrentSession respjson.Field
-		ExtraFields    map[string]respjson.Field
-		raw            string
+		DayType              respjson.Field
+		IsOpen               respjson.Field
+		CurrentSession       respjson.Field
+		CurrentSessionWindow respjson.Field
+		NextSession          respjson.Field
+		NextSessionWindow    respjson.Field
+		ExtraFields          map[string]respjson.Field
+		raw                  string
 	} `json:"-"`
 }
 
@@ -315,6 +333,10 @@ type TradingSessions struct {
 	// Regular trading session schedule, null if holiday/weekend When a null/undefined
 	// value is observed, it indicates it does not apply.
 	Regular SessionSchedule `json:"regular" api:"nullable"`
+	// Weekend session schedule, present only for the first trading day after a
+	// weekend; null otherwise When a null/undefined value is observed, it indicates it
+	// does not apply.
+	Weekend SessionSchedule `json:"weekend" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		AfterHours  respjson.Field
@@ -322,6 +344,7 @@ type TradingSessions struct {
 		Overnight   respjson.Field
 		PreMarket   respjson.Field
 		Regular     respjson.Field
+		Weekend     respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`

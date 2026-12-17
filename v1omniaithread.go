@@ -524,9 +524,11 @@ type MessageContentPartUnionPayload struct {
 	// This field is from variant [ChartPayload].
 	ItemID string `json:"itemId"`
 	// This field is from variant [UiPayload].
-	Root UiNode `json:"root"`
+	Status UiStatus `json:"status"`
 	// This field is from variant [UiPayload].
 	UiID string `json:"ui_id"`
+	// This field is from variant [UiPayload].
+	Root UiNode `json:"root"`
 	// This field is from variant [SuggestedActionsPayload].
 	ClickedItemIDs []string `json:"clickedItemIds"`
 	JSON           struct {
@@ -536,8 +538,9 @@ type MessageContentPartUnionPayload struct {
 		ActionButtons                     respjson.Field
 		DataChart                         respjson.Field
 		ItemID                            respjson.Field
-		Root                              respjson.Field
+		Status                            respjson.Field
 		UiID                              respjson.Field
+		Root                              respjson.Field
 		ClickedItemIDs                    respjson.Field
 		raw                               string
 	} `json:"-"`

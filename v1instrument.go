@@ -100,6 +100,11 @@ func (r *V1InstrumentService) GetPredictionCategories(ctx context.Context, opts 
 // Events are ordered by code unless `sort_by` names another key or `search` is
 // set; ties break on code ascending. `series_codes` and `categories` keep events
 // of those series or with a listable market in those categories, ignoring case.
+// `tags` keeps events with any listed tag, ignoring case. `leagues` keeps events
+// of any listed league, and `market_types` keeps events with any listed market
+// type, both ignoring case. A market type that ends in `s` also matches without
+// it, so `Games` matches the market type `Game`. An event without a league or a
+// market type matches no value.
 //
 // `search` keeps events whose code, series code, or a market's question or title
 // contains every word of the text. Words match by prefix and English stem,
@@ -111,24 +116,41 @@ func (r *V1InstrumentService) GetPredictionCategories(ctx context.Context, opts 
 //
 // With `include_settled=true`, settled and expired events are listed too: every
 // market counts as listable for `categories`, `title`, `open_at.*`, `close_at.*`,
-// `search`, and `sort_by`. Such a request that takes longer than 30 seconds fails
-// with `504`; narrow `search` or the filters and try again.
+// `search`, and `sort_by`.
 //
 // `statuses` keeps events in any listed lifecycle state, judged over all of an
 // event's markets, not only listable ones: `ACTIVE` events have an open market,
-// `UPCOMING` events have only markets that open in the future, and `SETTLED`
-// events have only settled markets. Events in none of those states, such as events
-// awaiting settlement, match no value. Unrecognized values are ignored; a list
-// with none recognized returns no events. Listing `UPCOMING` or `SETTLED` reads
-// every market, as `include_settled=true` does: `title`, `categories`, the open
-// and close times, and the other filters then count paused and settled markets
-// too. A request listing `SETTLED` also has the 30 second limit.
+// `UPCOMING` events have only markets that open in the future and not only settled
+// ones, and `SETTLED` events have only settled markets. Each event's `status` is
+// the value that keeps it. Events in none of those states, such as events awaiting
+// settlement, match no value and have no `status`. Unrecognized values are
+// ignored; a list with none recognized returns no events. Listing `UPCOMING` or
+// `SETTLED` reads every market, as `include_settled=true` does: `title`,
+// `categories`, the open and close times, and the other filters then count paused
+// and settled markets too.
 //
-// `open_at.*` and `close_at.*` bound an event's open and close time, which are the
-// earliest across its listable markets, and `sort_by` uses the same times.
+// Every listing has a 10 second limit and fails with `504` past it; narrow
+// `search` or the filters and try again.
+//
+// An event's `open_at` is the earliest open time and its `close_at` the latest
+// close time across its listable markets. `open_at.*`, `close_at.*` and `sort_by`
+// use the same times.
+//
+// An event's `event_at` is the date the event happens, and `event_period` the span
+// it covers, such as `week`. `event_at` is not `close_at`: markets can stop
+// trading before or after the event takes place. `event_at.*` bounds it and
+// `sort_by=event_at` orders by it. Events without a date sort last in both
+// directions and match no bound.
 //
 // An event's `title` is the question of its first listable market by symbol, and
-// its `categories` are those of its listable markets.
+// its `categories` are those of its listable markets. Its `tags` are those of its
+// series, so every event of a series has the same tags. Its `league` and its
+// `market_type`, such as `Game` or `Future`, are set per event, so two events of
+// one series can differ.
+//
+// An event's `image_url` is the image of its series and its `featured_image_url`
+// the event's own featured image. Each is absent when Kalshi has none, as are a
+// market summary's `image_url` and `color_code`.
 //
 // With `include_markets=true`, each event carries `markets`: a summary of every
 // market of the event, ordered by symbol, in any status. This includes paused
@@ -149,15 +171,25 @@ func (r *V1InstrumentService) GetPredictionEvents(ctx context.Context, query V1I
 // > **Alpha** — this endpoint is experimental and may change or be removed at any
 // > time.
 //
-// Looks up prediction markets in any status, by `market_ids` (1-100 market ids or
-// tickers) or by `event_code`. Exactly one of the two is required. Markets are
-// ordered by symbol.
+// Looks up prediction markets by `market_ids` (1-100 market ids or tickers, in any
+// status) or by `event_code`. The two are mutually exclusive. With neither, lists
+// the listable markets, `OPEN` by default and `UNOPENED` on request. Markets are
+// ordered by symbol unless `sort_by` is set.
 //
 // `statuses` keeps markets in any listed status. It defaults to `OPEN` with
-// `event_code` and to every status with `market_ids`.
+// `event_code` or no selector, and to every status with `market_ids`. With no
+// selector only `OPEN` and `UNOPENED` are accepted.
 //
-// With `event_code`, pages carry no totals: follow `next_page_token` until it is
-// absent. `market_ids` lookups are not paginated and ignore page parameters.
+// `sort_by` orders by lifetime volume, 24 hour volume, or the 24 hour price move,
+// and `min_volume_24h` keeps markets with at least that 24 hour volume. Neither
+// combines with `market_ids`. Each market carries its stored `volume`,
+// `volume_24h`, `last_price` and `previous_price` when known.
+//
+// Each market carries its `image_url` and `color_code`, each absent when Kalshi
+// has none. `color_code` is passed through as Kalshi sends it.
+//
+// Without `market_ids`, pages carry no totals: follow `next_page_token` until it
+// is absent. `market_ids` lookups are not paginated and ignore page parameters.
 //
 // With `market_ids`, ids that match no market are reported: `207` with the markets
 // found and the missing ids in `error.details`, or `404` when none matched. A
@@ -176,9 +208,11 @@ func (r *V1InstrumentService) GetPredictionMarkets(ctx context.Context, query V1
 // > **Alpha** — this endpoint is experimental and may change or be removed at any
 // > time.
 //
-// Lists the distinct series codes of prediction markets that can currently be
-// listed: markets that are initialized or active and have not yet closed. Series
-// are ordered by code.
+// Lists the distinct series of prediction markets that can currently be listed:
+// markets that are initialized or active and have not yet closed. Series are
+// ordered by code.
+//
+// Each series carries its `image_url`, absent when Kalshi has none.
 //
 // `categories` keeps series with a market in any listed category, ignoring case.
 // Pages carry no totals: follow `next_page_token` until it is absent.
@@ -613,6 +647,8 @@ func (r *OptionsContract) UnmarshalJSON(data []byte) error {
 
 type OptionsContractList []OptionsContract
 
+type PayoutType = string
+
 // Categories of the prediction market contracts that can currently be listed.
 type PredictionCategories struct {
 	// Distinct categories, sorted alphabetically.
@@ -637,19 +673,74 @@ type PredictionEvent struct {
 	Categories []string `json:"categories" api:"required"`
 	// Event code.
 	Code string `json:"code" api:"required"`
+	// Tags of the event's series, as the venue spells them. They are finer-grained
+	// than `categories`. Empty when the series has none.
+	Tags []string `json:"tags" api:"required"`
+	// Latest close time of the event's listable markets, the time `close_at.*` and
+	// `sort_by=close_at` use. Absent when none has one.
+	CloseAt time.Time `json:"close_at" api:"nullable" format:"date-time"`
+	// The date the event happens, the time `event_at.*` and `sort_by=event_at` use. It
+	// is not `close_at`: a market can stop trading before or after the day its event
+	// takes place. Absent when the venue gives no date.
+	EventAt time.Time `json:"event_at" api:"nullable" format:"date-time"`
+	// The span the event covers, such as `week`, as the venue reports it. Absent when
+	// the venue gives none.
+	EventPeriod string `json:"event_period" api:"nullable"`
+	// Featured image of the event. Absent when Kalshi has none.
+	FeaturedImageURL string `json:"featured_image_url" api:"nullable"`
+	// How often a prediction market series recurs.
+	//
+	// Any of "FIFTEEN_MIN", "HOURLY", "DAILY", "WEEKLY", "MONTHLY", "QUARTERLY",
+	// "ANNUAL", "ONE_OFF", "CUSTOM".
+	Frequency PredictionSeriesFrequency `json:"frequency"`
+	// Image of the series the event belongs to. Absent when Kalshi has none.
+	ImageURL string `json:"image_url" api:"nullable"`
+	// The league the event is part of. Absent when the event has none.
+	League string `json:"league" api:"nullable"`
+	// The event's market type, such as `Game` or `Future`. It can be the singular of
+	// the `market_types` value that matched it: `Game` for `Games`. Absent when the
+	// event has none.
+	MarketType string `json:"market_type" api:"nullable"`
 	// Every market of the event in any status, ordered by symbol. Present only when
 	// `include_markets` is `true`.
 	Markets []PredictionMarketSummary `json:"markets" api:"nullable"`
+	// Earliest open time of the event's listable markets, the time `open_at.*` and
+	// `sort_by=open_at` use. Absent when none has one.
+	OpenAt time.Time `json:"open_at" api:"nullable" format:"date-time"`
+	// The lifecycle `statuses` keeps the event under, judged over all of its markets.
+	// Absent when no value keeps it, such as for an event awaiting settlement.
+	//
+	// Any of "ACTIVE", "UPCOMING", "SETTLED".
+	Status PredictionEventStatus `json:"status" api:"nullable"`
 	// The question of the event's first listable market, by symbol.
 	Title string `json:"title" api:"nullable"`
+	// Contracts traded over the lifetime of the event's markets in the listing,
+	// summed. Absent when no market has a stored value.
+	Volume string `json:"volume" api:"nullable"`
+	// Contracts traded in the last 24 hours across the event's markets in the listing,
+	// summed. Absent when no market has a stored value.
+	Volume24h string `json:"volume_24h" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Categories  respjson.Field
-		Code        respjson.Field
-		Markets     respjson.Field
-		Title       respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
+		Categories       respjson.Field
+		Code             respjson.Field
+		Tags             respjson.Field
+		CloseAt          respjson.Field
+		EventAt          respjson.Field
+		EventPeriod      respjson.Field
+		FeaturedImageURL respjson.Field
+		Frequency        respjson.Field
+		ImageURL         respjson.Field
+		League           respjson.Field
+		MarketType       respjson.Field
+		Markets          respjson.Field
+		OpenAt           respjson.Field
+		Status           respjson.Field
+		Title            respjson.Field
+		Volume           respjson.Field
+		Volume24h        respjson.Field
+		ExtraFields      map[string]respjson.Field
+		raw              string
 	} `json:"-"`
 }
 
@@ -658,6 +749,15 @@ func (r PredictionEvent) RawJSON() string { return r.JSON.raw }
 func (r *PredictionEvent) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
+
+// Lifecycle of a prediction event, classified over all of its markets.
+type PredictionEventStatus string
+
+const (
+	PredictionEventStatusActive   PredictionEventStatus = "ACTIVE"
+	PredictionEventStatusUpcoming PredictionEventStatus = "UPCOMING"
+	PredictionEventStatusSettled  PredictionEventStatus = "SETTLED"
+)
 
 // Prediction market events with at least one market that can currently be listed.
 type PredictionEvents struct {
@@ -701,16 +801,34 @@ type PredictionMarket struct {
 	Status PredictionMarketStatus `json:"status" api:"required"`
 	// Market ticker.
 	Symbol string `json:"symbol" api:"required"`
+	// Highest settlement value that resolves YES, for range markets. Absent when the
+	// market has none or no value is stored. Present once the market has been read
+	// while open (about every 2 minutes) and for a while after it closes; absent
+	// otherwise.
+	CapStrike string `json:"cap_strike" api:"nullable"`
 	// When trading is scheduled to close.
 	CloseAt time.Time `json:"close_at" api:"nullable" format:"date-time"`
+	// Color of the market for charts and labels, passed through as Kalshi sends it.
+	// Absent when Kalshi has none.
+	ColorCode string `json:"color_code" api:"nullable"`
 	// Link to the contract terms document.
 	ContractTermsURL string `json:"contract_terms_url" api:"nullable"`
 	// Condition under which the market closes early.
 	EarlyCloseCondition string `json:"early_close_condition" api:"nullable"`
 	// When settlement is expected after the market closes.
 	ExpectedSettlementAt time.Time `json:"expected_settlement_at" api:"nullable" format:"date-time"`
+	// Lowest settlement value that resolves YES, for threshold and range markets.
+	// Absent when the market has none or no value is stored. Present once the market
+	// has been read while open (about every 2 minutes) and for a while after it
+	// closes; absent otherwise.
+	FloorStrike string `json:"floor_strike" api:"nullable"`
 	// Full title of the market, event and market together.
 	FullTitle string `json:"full_title" api:"nullable"`
+	// Image of the market. Absent when Kalshi has none.
+	ImageURL string `json:"image_url" api:"nullable"`
+	// Last traded price of the YES side, in dollars per contract. `0` when the market
+	// has never traded. Absent when no value is stored.
+	LastPrice string `json:"last_price" api:"nullable"`
 	// When trading opens.
 	OpenAt time.Time `json:"open_at" api:"nullable" format:"date-time"`
 	// Winning side. Set only when `status` is `SETTLED` and the market resolved `YES`
@@ -718,8 +836,15 @@ type PredictionMarket struct {
 	//
 	// Any of "YES", "NO".
 	Outcome PredictionMarketOutcome `json:"outcome" api:"nullable"`
+	// How the market pays out: `binary` pays $1 or $0 per contract, `scalar` pays a
+	// value in between. Present once the market has been read while open (about every
+	// 2 minutes) and for a while after it closes; absent otherwise.
+	PayoutType PayoutType `json:"payout_type" api:"nullable"`
 	// The question the market resolves.
 	Predicate string `json:"predicate" api:"nullable"`
+	// Price of the YES side a day ago, in dollars per contract. Absent when no value
+	// is stored.
+	PreviousPrice string `json:"previous_price" api:"nullable"`
 	// Primary rules of the market.
 	RulesPrimary string `json:"rules_primary" api:"nullable"`
 	// Secondary rules of the market.
@@ -727,8 +852,19 @@ type PredictionMarket struct {
 	// Settlement value of the YES side, in dollars per contract. Set only when
 	// `status` is `SETTLED`, and absent otherwise.
 	SettlementPrice string `json:"settlement_price" api:"nullable"`
+	// When the volume, price and strike values were last refreshed. Absent when the
+	// market has no stored values.
+	StatsUpdatedAt time.Time `json:"stats_updated_at" api:"nullable" format:"date-time"`
+	// How to read `floor_strike` and `cap_strike`. Present once the market has been
+	// read while open (about every 2 minutes) and for a while after it closes; absent
+	// otherwise.
+	StrikeType StrikeType `json:"strike_type" api:"nullable"`
 	// Short title of the market, for example the name of the candidate.
 	Title string `json:"title" api:"nullable"`
+	// Contracts traded over the market's lifetime. Absent when no value is stored.
+	Volume string `json:"volume" api:"nullable"`
+	// Contracts traded in the last 24 hours. Absent when no value is stored.
+	Volume24h string `json:"volume_24h" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		ID                   respjson.Field
@@ -741,18 +877,29 @@ type PredictionMarket struct {
 		SeriesCode           respjson.Field
 		Status               respjson.Field
 		Symbol               respjson.Field
+		CapStrike            respjson.Field
 		CloseAt              respjson.Field
+		ColorCode            respjson.Field
 		ContractTermsURL     respjson.Field
 		EarlyCloseCondition  respjson.Field
 		ExpectedSettlementAt respjson.Field
+		FloorStrike          respjson.Field
 		FullTitle            respjson.Field
+		ImageURL             respjson.Field
+		LastPrice            respjson.Field
 		OpenAt               respjson.Field
 		Outcome              respjson.Field
+		PayoutType           respjson.Field
 		Predicate            respjson.Field
+		PreviousPrice        respjson.Field
 		RulesPrimary         respjson.Field
 		RulesSecondary       respjson.Field
 		SettlementPrice      respjson.Field
+		StatsUpdatedAt       respjson.Field
+		StrikeType           respjson.Field
 		Title                respjson.Field
+		Volume               respjson.Field
+		Volume24h            respjson.Field
 		ExtraFields          map[string]respjson.Field
 		raw                  string
 	} `json:"-"`
@@ -798,8 +945,26 @@ type PredictionMarketSummary struct {
 	Status PredictionMarketStatus `json:"status" api:"required"`
 	// Market ticker.
 	Symbol string `json:"symbol" api:"required"`
+	// Highest settlement value that resolves YES, for range markets. Absent when the
+	// market has none or no value is stored. Present once the market has been read
+	// while open (about every 2 minutes) and for a while after it closes; absent
+	// otherwise.
+	CapStrike string `json:"cap_strike" api:"nullable"`
 	// When trading is scheduled to close.
 	CloseAt time.Time `json:"close_at" api:"nullable" format:"date-time"`
+	// Color of the market for charts and labels, passed through as Kalshi sends it.
+	// Absent when Kalshi has none.
+	ColorCode string `json:"color_code" api:"nullable"`
+	// Lowest settlement value that resolves YES, for threshold and range markets.
+	// Absent when the market has none or no value is stored. Present once the market
+	// has been read while open (about every 2 minutes) and for a while after it
+	// closes; absent otherwise.
+	FloorStrike string `json:"floor_strike" api:"nullable"`
+	// Image of the market. Absent when Kalshi has none.
+	ImageURL string `json:"image_url" api:"nullable"`
+	// Last traded price of the YES side, in dollars per contract. `0` when the market
+	// has never traded. Absent when no value is stored.
+	LastPrice string `json:"last_price" api:"nullable"`
 	// When trading opens.
 	OpenAt time.Time `json:"open_at" api:"nullable" format:"date-time"`
 	// Winning side. Set only when `status` is `SETTLED` and the market resolved `YES`
@@ -807,11 +972,29 @@ type PredictionMarketSummary struct {
 	//
 	// Any of "YES", "NO".
 	Outcome PredictionMarketOutcome `json:"outcome" api:"nullable"`
+	// How the market pays out: `binary` pays $1 or $0 per contract, `scalar` pays a
+	// value in between. Present once the market has been read while open (about every
+	// 2 minutes) and for a while after it closes; absent otherwise.
+	PayoutType PayoutType `json:"payout_type" api:"nullable"`
+	// Price of the YES side a day ago, in dollars per contract. Absent when no value
+	// is stored.
+	PreviousPrice string `json:"previous_price" api:"nullable"`
 	// Settlement value of the YES side, in dollars per contract. Set only when
 	// `status` is `SETTLED`, and absent otherwise.
 	SettlementPrice string `json:"settlement_price" api:"nullable"`
+	// When the volume, price and strike values were last refreshed. Absent when the
+	// market has no stored values.
+	StatsUpdatedAt time.Time `json:"stats_updated_at" api:"nullable" format:"date-time"`
+	// How to read `floor_strike` and `cap_strike`. Present once the market has been
+	// read while open (about every 2 minutes) and for a while after it closes; absent
+	// otherwise.
+	StrikeType StrikeType `json:"strike_type" api:"nullable"`
 	// Short title of the market, for example the name of the candidate.
 	Title string `json:"title" api:"nullable"`
+	// Contracts traded over the market's lifetime. Absent when no value is stored.
+	Volume string `json:"volume" api:"nullable"`
+	// Contracts traded in the last 24 hours. Absent when no value is stored.
+	Volume24h string `json:"volume_24h" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		ID                respjson.Field
@@ -819,11 +1002,22 @@ type PredictionMarketSummary struct {
 		IsTradable        respjson.Field
 		Status            respjson.Field
 		Symbol            respjson.Field
+		CapStrike         respjson.Field
 		CloseAt           respjson.Field
+		ColorCode         respjson.Field
+		FloorStrike       respjson.Field
+		ImageURL          respjson.Field
+		LastPrice         respjson.Field
 		OpenAt            respjson.Field
 		Outcome           respjson.Field
+		PayoutType        respjson.Field
+		PreviousPrice     respjson.Field
 		SettlementPrice   respjson.Field
+		StatsUpdatedAt    respjson.Field
+		StrikeType        respjson.Field
 		Title             respjson.Field
+		Volume            respjson.Field
+		Volume24h         respjson.Field
 		ExtraFields       map[string]respjson.Field
 		raw               string
 	} `json:"-"`
@@ -857,9 +1051,18 @@ func (r *PredictionMarkets) UnmarshalJSON(data []byte) error {
 type PredictionSeries struct {
 	// Series code, shared by the markets in the family.
 	Code string `json:"code" api:"required"`
+	// How often a prediction market series recurs.
+	//
+	// Any of "FIFTEEN_MIN", "HOURLY", "DAILY", "WEEKLY", "MONTHLY", "QUARTERLY",
+	// "ANNUAL", "ONE_OFF", "CUSTOM".
+	Frequency PredictionSeriesFrequency `json:"frequency"`
+	// Image of the series. Absent when Kalshi has none.
+	ImageURL string `json:"image_url" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Code        respjson.Field
+		Frequency   respjson.Field
+		ImageURL    respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -870,6 +1073,21 @@ func (r PredictionSeries) RawJSON() string { return r.JSON.raw }
 func (r *PredictionSeries) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
+
+// How often a prediction market series recurs.
+type PredictionSeriesFrequency string
+
+const (
+	PredictionSeriesFrequencyFifteenMin PredictionSeriesFrequency = "FIFTEEN_MIN"
+	PredictionSeriesFrequencyHourly     PredictionSeriesFrequency = "HOURLY"
+	PredictionSeriesFrequencyDaily      PredictionSeriesFrequency = "DAILY"
+	PredictionSeriesFrequencyWeekly     PredictionSeriesFrequency = "WEEKLY"
+	PredictionSeriesFrequencyMonthly    PredictionSeriesFrequency = "MONTHLY"
+	PredictionSeriesFrequencyQuarterly  PredictionSeriesFrequency = "QUARTERLY"
+	PredictionSeriesFrequencyAnnual     PredictionSeriesFrequency = "ANNUAL"
+	PredictionSeriesFrequencyOneOff     PredictionSeriesFrequency = "ONE_OFF"
+	PredictionSeriesFrequencyCustom     PredictionSeriesFrequency = "CUSTOM"
+)
 
 // Prediction market series with at least one market that can currently be listed.
 type PredictionSeriesList struct {
@@ -897,6 +1115,8 @@ const (
 	ShortableAttributeHardToBorrow ShortableAttribute = "HARD_TO_BORROW"
 	ShortableAttributeNotShortable ShortableAttribute = "NOT_SHORTABLE"
 )
+
+type StrikeType = string
 
 // One band of an instrument's tick schedule. A price in the band is valid only if
 // it is a whole multiple of `tick_size`. Bands describe the instrument itself: on
@@ -1180,21 +1400,16 @@ const (
 )
 
 type V1InstrumentGetPredictionEventsParams struct {
-	// Comma-separated categories. Keeps events with a listable market in any of them,
-	// ignoring case.
-	Categories param.Opt[string] `query:"categories,omitzero" json:"-"`
 	// Embed a summary of every market of each event, in any status. Default false.
 	IncludeMarkets param.Opt[bool] `query:"include_markets,omitzero" json:"-"`
 	// Also list settled and expired events, not only events with a listable market.
 	// Every market then counts as listable for the other filters, `title`,
-	// `categories`, and the open and close times. Default false. A request that takes
-	// longer than 30 seconds fails with `504`; narrow `search` or the filters and try
-	// again.
+	// `categories`, and the open and close times. Default false.
 	IncludeSettled param.Opt[bool] `query:"include_settled,omitzero" json:"-"`
-	// Comma-separated market ids (UUID) or tickers, 1-100. Keeps events of those
-	// markets, in any status; the other filters still apply. Ids that match no market
-	// are reported: `207`, or `404` when none match.
-	MarketIDs param.Opt[string] `query:"market_ids,omitzero" json:"-"`
+	// Keeps events whose markets in the listing traded at least this many contracts in
+	// the last 24 hours, summed. Events with no stored volume are dropped. Must not be
+	// negative.
+	MinVolume24h param.Opt[string] `query:"min_volume_24h,omitzero" json:"-"`
 	// The number of items to return per page. Only used when page_token is not
 	// provided. A value of 0 is rejected; a value above the maximum is treated as the
 	// maximum.
@@ -1208,26 +1423,59 @@ type V1InstrumentGetPredictionEventsParams struct {
 	// that matches nothing is replaced by up to three close spellings. Without
 	// `sort_by`, orders by relevance, closest spellings first.
 	Search param.Opt[string] `query:"search,omitzero" json:"-"`
-	// Comma-separated series codes. Keeps events of those series, ignoring case.
-	SeriesCodes param.Opt[string] `query:"series_codes,omitzero" json:"-"`
-	// Comma-separated lifecycle statuses to keep: `ACTIVE` (a market is open),
-	// `UPCOMING` (every market opens in the future), `SETTLED` (every market is
-	// settled). Keeps events matching any listed status, judged over all of an event's
-	// markets. Listing `UPCOMING` or `SETTLED` counts every market of an event, as
-	// `include_settled` does. A request listing `SETTLED` that takes longer than 30
-	// seconds fails with `504`. Unrecognized values are ignored.
-	Statuses param.Opt[string]                            `query:"statuses,omitzero" json:"-"`
-	CloseAt  V1InstrumentGetPredictionEventsParamsCloseAt `query:"close_at,omitzero" json:"-"`
-	OpenAt   V1InstrumentGetPredictionEventsParamsOpenAt  `query:"open_at,omitzero" json:"-"`
-	// Sort key. Defaults to relevance when `search` is set, else the event code. Ties
+	// Comma-separated categories. Keeps events with a listable market in any of them,
+	// ignoring case. An empty value is the same as omitting it.
+	Categories []string                                     `query:"categories,omitzero" json:"-"`
+	CloseAt    V1InstrumentGetPredictionEventsParamsCloseAt `query:"close_at,omitzero" json:"-"`
+	EventAt    V1InstrumentGetPredictionEventsParamsEventAt `query:"event_at,omitzero" json:"-"`
+	// > **Alpha** — this parameter is experimental and may change or be removed at any
+	// > time.
+	//
+	// Comma-separated series frequencies: `FIFTEEN_MIN`, `HOURLY`, `DAILY`, `WEEKLY`,
+	// `MONTHLY`, `QUARTERLY`, `ANNUAL`, `ONE_OFF`, `CUSTOM`. Keeps events matching any
+	// listed frequency, ignoring case. Unrecognized values are ignored. A supplied
+	// list with no recognized values matches no events.
+	Frequencies []PredictionSeriesFrequency `query:"frequencies,omitzero" json:"-"`
+	// Comma-separated leagues. Keeps events of any of them, ignoring case. An empty
+	// value is the same as omitting it.
+	Leagues []string `query:"leagues,omitzero" json:"-"`
+	// Comma-separated market ids (UUID) or tickers, 1-100. Keeps events of those
+	// markets, in any status; the other filters still apply. Ids that match no market
+	// are reported: `207`, or `404` when none match. An empty value returns `400`.
+	MarketIDs []string `query:"market_ids,omitzero" json:"-"`
+	// Comma-separated market types, such as `Games` or `Futures`. Keeps events with
+	// any of them, ignoring case. A value that ends in `s` also matches without it:
+	// `Games` matches the market type `Game`. An empty value is the same as omitting
+	// it.
+	MarketTypes []string                                    `query:"market_types,omitzero" json:"-"`
+	OpenAt      V1InstrumentGetPredictionEventsParamsOpenAt `query:"open_at,omitzero" json:"-"`
+	// Comma-separated series codes. Keeps events of those series, ignoring case. An
+	// empty value is the same as omitting it.
+	SeriesCodes []string `query:"series_codes,omitzero" json:"-"`
+	// Sort key. Defaults to relevance when `search` is set, else the event code.
+	// Events with no value for a volume or move key come last in both directions. Ties
 	// break on event code ascending.
 	//
-	// Any of "OPEN_AT", "CLOSE_AT".
+	// Any of "OPEN_AT", "CLOSE_AT", "EVENT_AT", "VOLUME", "VOLUME_24H",
+	// "PRICE_MOVE_24H".
 	SortBy V1InstrumentGetPredictionEventsParamsSortBy `query:"sort_by,omitzero" json:"-"`
 	// Sort direction. Defaults to ascending. Ignored when sorting by relevance.
 	//
 	// Any of "ASC", "DESC".
 	SortDirection V1InstrumentGetPredictionEventsParamsSortDirection `query:"sort_direction,omitzero" json:"-"`
+	// Comma-separated lifecycle statuses to keep: `ACTIVE` (a market is open),
+	// `UPCOMING` (every market opens in the future, not all settled), `SETTLED` (every
+	// market is settled). Keeps events matching any listed status, judged over all of
+	// an event's markets; an event's `status` is the value it matches. Listing
+	// `UPCOMING` or `SETTLED` counts every market of an event, as `include_settled`
+	// does. Unrecognized values are ignored. An empty value is the same as omitting
+	// it.
+	//
+	// Any of "ACTIVE", "UPCOMING", "SETTLED".
+	Statuses []string `query:"statuses,omitzero" json:"-"`
+	// Comma-separated tags. Keeps events with any of them, ignoring case. An empty
+	// value is the same as omitting it.
+	Tags []string `query:"tags,omitzero" json:"-"`
 	paramObj
 }
 
@@ -1279,6 +1527,45 @@ func (r V1InstrumentGetPredictionEventsParamsCloseAt) URLQuery() (v url.Values, 
 	})
 }
 
+type V1InstrumentGetPredictionEventsParamsEventAt struct {
+	// Return only rows where `event_at` is strictly after the given value. A bare
+	// `YYYY-MM-DD` date expands to the end of that day (UTC), so this matches from the
+	// start of the following day. See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for accepted formats, bare-date expansion, and combining bounds. Returns 400 if
+	// the resulting range is inverted.
+	Gt param.Opt[string] `query:"gt,omitzero" json:"-"`
+	// Return only rows where `event_at` is on or after the given value. A bare
+	// `YYYY-MM-DD` date expands to the start of that day (UTC). See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for accepted formats, bare-date expansion, and combining bounds. Returns 400 if
+	// the resulting range is inverted.
+	Gte param.Opt[string] `query:"gte,omitzero" json:"-"`
+	// Return only rows where `event_at` is strictly before the given value. A bare
+	// `YYYY-MM-DD` date expands to the start of that day (UTC). See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for accepted formats, bare-date expansion, and combining bounds. Returns 400 if
+	// the resulting range is inverted.
+	Lt param.Opt[string] `query:"lt,omitzero" json:"-"`
+	// Return only rows where `event_at` is on or before the given value. A bare
+	// `YYYY-MM-DD` date expands to the end of that day (UTC), so this matches through
+	// the end of that day. See
+	// [Range filters](https://docs.clearstreet.com/guides/api-fundamentals#range-filters)
+	// for accepted formats, bare-date expansion, and combining bounds. Returns 400 if
+	// the resulting range is inverted.
+	Lte param.Opt[string] `query:"lte,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [V1InstrumentGetPredictionEventsParamsEventAt]'s query
+// parameters as `url.Values`.
+func (r V1InstrumentGetPredictionEventsParamsEventAt) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
 type V1InstrumentGetPredictionEventsParamsOpenAt struct {
 	// Return only rows where `open_at` is strictly after the given value. A bare
 	// `YYYY-MM-DD` date expands to the end of that day (UTC), so this matches from the
@@ -1318,13 +1605,18 @@ func (r V1InstrumentGetPredictionEventsParamsOpenAt) URLQuery() (v url.Values, e
 	})
 }
 
-// Sort key. Defaults to relevance when `search` is set, else the event code. Ties
+// Sort key. Defaults to relevance when `search` is set, else the event code.
+// Events with no value for a volume or move key come last in both directions. Ties
 // break on event code ascending.
 type V1InstrumentGetPredictionEventsParamsSortBy string
 
 const (
-	V1InstrumentGetPredictionEventsParamsSortByOpenAt  V1InstrumentGetPredictionEventsParamsSortBy = "OPEN_AT"
-	V1InstrumentGetPredictionEventsParamsSortByCloseAt V1InstrumentGetPredictionEventsParamsSortBy = "CLOSE_AT"
+	V1InstrumentGetPredictionEventsParamsSortByOpenAt       V1InstrumentGetPredictionEventsParamsSortBy = "OPEN_AT"
+	V1InstrumentGetPredictionEventsParamsSortByCloseAt      V1InstrumentGetPredictionEventsParamsSortBy = "CLOSE_AT"
+	V1InstrumentGetPredictionEventsParamsSortByEventAt      V1InstrumentGetPredictionEventsParamsSortBy = "EVENT_AT"
+	V1InstrumentGetPredictionEventsParamsSortByVolume       V1InstrumentGetPredictionEventsParamsSortBy = "VOLUME"
+	V1InstrumentGetPredictionEventsParamsSortByVolume24H    V1InstrumentGetPredictionEventsParamsSortBy = "VOLUME_24H"
+	V1InstrumentGetPredictionEventsParamsSortByPriceMove24H V1InstrumentGetPredictionEventsParamsSortBy = "PRICE_MOVE_24H"
 )
 
 // Sort direction. Defaults to ascending. Ignored when sorting by relevance.
@@ -1337,11 +1629,11 @@ const (
 
 type V1InstrumentGetPredictionMarketsParams struct {
 	// Event code; returns the markets of the event. Mutually exclusive with
-	// `market_ids`.
+	// `market_ids`. With neither, returns every listable market.
 	EventCode param.Opt[string] `query:"event_code,omitzero" json:"-"`
-	// Comma-separated market ids (UUID) or tickers, 1-100, in any status. Mutually
-	// exclusive with `event_code`.
-	MarketIDs param.Opt[string] `query:"market_ids,omitzero" json:"-"`
+	// Keeps markets traded at least this many contracts in the last 24 hours. Markets
+	// with no stored volume are dropped. Must not be negative.
+	MinVolume24h param.Opt[string] `query:"min_volume_24h,omitzero" json:"-"`
 	// The number of items to return per page. Only used when page_token is not
 	// provided. A value of 0 is rejected; a value above the maximum is treated as the
 	// maximum.
@@ -1349,10 +1641,28 @@ type V1InstrumentGetPredictionMarketsParams struct {
 	// Token for retrieving the next or previous page of results. Contains encoded
 	// pagination state; when provided, page_size is ignored.
 	PageToken param.Opt[string] `query:"page_token,omitzero" format:"byte" json:"-"`
+	// Comma-separated market ids (UUID) or tickers, 1-100, in any status. Mutually
+	// exclusive with `event_code`, and not combinable with `sort_by`, `sort_direction`
+	// or `min_volume_24h`. An empty value returns `400`.
+	MarketIDs []string `query:"market_ids,omitzero" json:"-"`
+	// Sort key. Defaults to the market ticker. Markets with no value for the key come
+	// last in both directions. Ties break on market ticker ascending. Not combinable
+	// with `market_ids`.
+	//
+	// Any of "VOLUME", "VOLUME_24H", "PRICE_MOVE_24H".
+	SortBy V1InstrumentGetPredictionMarketsParamsSortBy `query:"sort_by,omitzero" json:"-"`
+	// Sort direction. Defaults to ascending.
+	//
+	// Any of "ASC", "DESC".
+	SortDirection V1InstrumentGetPredictionMarketsParamsSortDirection `query:"sort_direction,omitzero" json:"-"`
 	// Comma-separated statuses to keep: `OPEN`, `UNOPENED`, `PAUSED`, `CLOSED`,
-	// `SETTLED`. Defaults to `OPEN` with `event_code` and to every status with
-	// `market_ids`. Unrecognized values are ignored.
-	Statuses param.Opt[string] `query:"statuses,omitzero" json:"-"`
+	// `SETTLED`. Defaults to `OPEN` with `event_code` or no selector, and to every
+	// status with `market_ids`. Without a selector only `OPEN` and `UNOPENED` are
+	// accepted. Unrecognized values are ignored. An empty value is the same as
+	// omitting it.
+	//
+	// Any of "OPEN", "UNOPENED", "PAUSED", "CLOSED", "SETTLED".
+	Statuses []string `query:"statuses,omitzero" json:"-"`
 	paramObj
 }
 
@@ -1365,10 +1675,26 @@ func (r V1InstrumentGetPredictionMarketsParams) URLQuery() (v url.Values, err er
 	})
 }
 
+// Sort key. Defaults to the market ticker. Markets with no value for the key come
+// last in both directions. Ties break on market ticker ascending. Not combinable
+// with `market_ids`.
+type V1InstrumentGetPredictionMarketsParamsSortBy string
+
+const (
+	V1InstrumentGetPredictionMarketsParamsSortByVolume       V1InstrumentGetPredictionMarketsParamsSortBy = "VOLUME"
+	V1InstrumentGetPredictionMarketsParamsSortByVolume24H    V1InstrumentGetPredictionMarketsParamsSortBy = "VOLUME_24H"
+	V1InstrumentGetPredictionMarketsParamsSortByPriceMove24H V1InstrumentGetPredictionMarketsParamsSortBy = "PRICE_MOVE_24H"
+)
+
+// Sort direction. Defaults to ascending.
+type V1InstrumentGetPredictionMarketsParamsSortDirection string
+
+const (
+	V1InstrumentGetPredictionMarketsParamsSortDirectionAsc  V1InstrumentGetPredictionMarketsParamsSortDirection = "ASC"
+	V1InstrumentGetPredictionMarketsParamsSortDirectionDesc V1InstrumentGetPredictionMarketsParamsSortDirection = "DESC"
+)
+
 type V1InstrumentGetPredictionSeriesParams struct {
-	// Comma-separated categories. Keeps series with a market in any of them, ignoring
-	// case.
-	Categories param.Opt[string] `query:"categories,omitzero" json:"-"`
 	// The number of items to return per page. Only used when page_token is not
 	// provided. A value of 0 is rejected; a value above the maximum is treated as the
 	// maximum.
@@ -1376,6 +1702,9 @@ type V1InstrumentGetPredictionSeriesParams struct {
 	// Token for retrieving the next or previous page of results. Contains encoded
 	// pagination state; when provided, page_size is ignored.
 	PageToken param.Opt[string] `query:"page_token,omitzero" format:"byte" json:"-"`
+	// Comma-separated categories. Keeps series with a market in any of them, ignoring
+	// case. An empty value is the same as omitting it.
+	Categories []string `query:"categories,omitzero" json:"-"`
 	paramObj
 }
 

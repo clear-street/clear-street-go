@@ -301,6 +301,10 @@ func (r *ContentPartThinkingPayload) UnmarshalJSON(data []byte) error {
 // Model-composed UI content part. Present only when the turn declared `RENDER_UI`.
 type ContentPartUiPayload struct {
 	// Model-composed UI, built only from Omni's built-in component catalog.
+	//
+	// Omni composes a UI in the background after the response is saved, so a UI can be
+	// `pending` when you first read the message. Read the message again until no `ui`
+	// part is `pending`.
 	Payload UiPayload `json:"payload" api:"required"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1009,15 +1013,24 @@ func (r *UiNode) UnmarshalJSON(data []byte) error {
 }
 
 // Model-composed UI, built only from Omni's built-in component catalog.
+//
+// Omni composes a UI in the background after the response is saved, so a UI can be
+// `pending` when you first read the message. Read the message again until no `ui`
+// part is `pending`.
 type UiPayload struct {
-	// Root of the component tree.
-	Root UiNode `json:"root" api:"required"`
+	// Whether the UI is still composing, composed, or could not be composed.
+	//
+	// Any of "pending", "ready", "failed".
+	Status UiStatus `json:"status" api:"required"`
 	// Stable identifier of this UI within the message.
 	UiID string `json:"ui_id" api:"required"`
+	// Root of the component tree. Present only when `status` is `ready`.
+	Root UiNode `json:"root" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Root        respjson.Field
+		Status      respjson.Field
 		UiID        respjson.Field
+		Root        respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -1028,3 +1041,16 @@ func (r UiPayload) RawJSON() string { return r.JSON.raw }
 func (r *UiPayload) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
+
+// Where a model-composed UI stands.
+//
+// `pending`: Omni is still composing the UI; it has no `root` yet. `ready`: the UI
+// is composed and has a `root`. `failed`: Omni could not compose the UI; it has no
+// `root` and never will, so do not wait for it. `ready` and `failed` are final.
+type UiStatus string
+
+const (
+	UiStatusPending UiStatus = "pending"
+	UiStatusReady   UiStatus = "ready"
+	UiStatusFailed  UiStatus = "failed"
+)

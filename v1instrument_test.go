@@ -142,16 +142,26 @@ func TestV1InstrumentGetPredictionEventsWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.Instruments.GetPredictionEvents(context.TODO(), clearstreet.V1InstrumentGetPredictionEventsParams{
-		Categories: clearstreet.String("categories"),
+		Categories: []string{"string"},
 		CloseAt: clearstreet.V1InstrumentGetPredictionEventsParamsCloseAt{
 			Gt:  clearstreet.String("gt"),
 			Gte: clearstreet.String("gte"),
 			Lt:  clearstreet.String("lt"),
 			Lte: clearstreet.String("lte"),
 		},
+		EventAt: clearstreet.V1InstrumentGetPredictionEventsParamsEventAt{
+			Gt:  clearstreet.String("gt"),
+			Gte: clearstreet.String("gte"),
+			Lt:  clearstreet.String("lt"),
+			Lte: clearstreet.String("lte"),
+		},
+		Frequencies:    []clearstreet.PredictionSeriesFrequency{clearstreet.PredictionSeriesFrequencyFifteenMin},
 		IncludeMarkets: clearstreet.Bool(true),
 		IncludeSettled: clearstreet.Bool(true),
-		MarketIDs:      clearstreet.String("market_ids"),
+		Leagues:        []string{"string"},
+		MarketIDs:      []string{"string"},
+		MarketTypes:    []string{"string"},
+		MinVolume24h:   clearstreet.String("min_volume_24h"),
 		OpenAt: clearstreet.V1InstrumentGetPredictionEventsParamsOpenAt{
 			Gt:  clearstreet.String("gt"),
 			Gte: clearstreet.String("gte"),
@@ -161,10 +171,11 @@ func TestV1InstrumentGetPredictionEventsWithOptionalParams(t *testing.T) {
 		PageSize:      clearstreet.Int(1),
 		PageToken:     clearstreet.String("U3RhaW5sZXNzIHJvY2tz"),
 		Search:        clearstreet.String("search"),
-		SeriesCodes:   clearstreet.String("series_codes"),
+		SeriesCodes:   []string{"string"},
 		SortBy:        clearstreet.V1InstrumentGetPredictionEventsParamsSortByOpenAt,
 		SortDirection: clearstreet.V1InstrumentGetPredictionEventsParamsSortDirectionAsc,
-		Statuses:      clearstreet.String("statuses"),
+		Statuses:      []string{"ACTIVE"},
+		Tags:          []string{"string"},
 	})
 	if err != nil {
 		var apierr *clearstreet.Error
@@ -188,11 +199,14 @@ func TestV1InstrumentGetPredictionMarketsWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.Instruments.GetPredictionMarkets(context.TODO(), clearstreet.V1InstrumentGetPredictionMarketsParams{
-		EventCode: clearstreet.String("event_code"),
-		MarketIDs: clearstreet.String("market_ids"),
-		PageSize:  clearstreet.Int(1),
-		PageToken: clearstreet.String("U3RhaW5sZXNzIHJvY2tz"),
-		Statuses:  clearstreet.String("statuses"),
+		EventCode:     clearstreet.String("event_code"),
+		MarketIDs:     []string{"string"},
+		MinVolume24h:  clearstreet.String("min_volume_24h"),
+		PageSize:      clearstreet.Int(1),
+		PageToken:     clearstreet.String("U3RhaW5sZXNzIHJvY2tz"),
+		SortBy:        clearstreet.V1InstrumentGetPredictionMarketsParamsSortByVolume,
+		SortDirection: clearstreet.V1InstrumentGetPredictionMarketsParamsSortDirectionAsc,
+		Statuses:      []string{"OPEN"},
 	})
 	if err != nil {
 		var apierr *clearstreet.Error
@@ -216,7 +230,7 @@ func TestV1InstrumentGetPredictionSeriesWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.V1.Instruments.GetPredictionSeries(context.TODO(), clearstreet.V1InstrumentGetPredictionSeriesParams{
-		Categories: clearstreet.String("categories"),
+		Categories: []string{"string"},
 		PageSize:   clearstreet.Int(1),
 		PageToken:  clearstreet.String("U3RhaW5sZXNzIHJvY2tz"),
 	})

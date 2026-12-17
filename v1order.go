@@ -137,29 +137,188 @@ func (r *V1OrderService) SubmitOrders(ctx context.Context, accountID int64, body
 	return res, err
 }
 
-// Effective action inherited from the parent order, with a NO-relative fill price.
+// ContingentOrderResponseUnion contains all possible properties and values from
+// [Order], [OcoResponse], [OtoResponse].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+type ContingentOrderResponseUnion struct {
+	// This field is from variant [Order].
+	ID string `json:"id"`
+	// This field is from variant [Order].
+	AccountID int64 `json:"account_id"`
+	// This field is from variant [Order].
+	ClientOrderID string `json:"client_order_id"`
+	// This field is from variant [Order].
+	CreatedAt time.Time `json:"created_at"`
+	// This field is from variant [Order].
+	FilledQuantity string `json:"filled_quantity"`
+	// This field is from variant [Order].
+	LeavesQuantity string `json:"leaves_quantity"`
+	// This field is from variant [Order].
+	OrderType OrderType `json:"order_type"`
+	// This field is from variant [Order].
+	Quantity string `json:"quantity"`
+	// This field is from variant [Order].
+	Side Side `json:"side"`
+	// This field is from variant [Order].
+	Status OrderStatus `json:"status"`
+	// This field is from variant [Order].
+	TimeInForce TimeInForce `json:"time_in_force"`
+	// This field is from variant [Order].
+	UpdatedAt time.Time `json:"updated_at"`
+	// This field is from variant [Order].
+	Venue string `json:"venue"`
+	// This field is from variant [Order].
+	AverageFillPrice string `json:"average_fill_price"`
+	// This field is from variant [Order].
+	ContingentOrder *ContingentOrderResponseUnion `json:"contingent_order"`
+	// This field is from variant [Order].
+	Details []string `json:"details"`
+	// This field is from variant [Order].
+	EventContractView EventContractOrder `json:"event_contract_view"`
+	// This field is from variant [Order].
+	ExpiresAt time.Time `json:"expires_at"`
+	// This field is from variant [Order].
+	ExtendedHours bool `json:"extended_hours"`
+	// This field is from variant [Order].
+	Fees Fees `json:"fees"`
+	// This field is from variant [Order].
+	InstrumentID string `json:"instrument_id"`
+	// This field is from variant [Order].
+	InstrumentName string `json:"instrument_name"`
+	// This field is from variant [Order].
+	InstrumentType SecurityType `json:"instrument_type"`
+	// This field is from variant [Order].
+	Legs []OrderLeg `json:"legs"`
+	// This field is from variant [Order].
+	LimitOffset string `json:"limit_offset"`
+	// This field is from variant [Order].
+	LimitPrice string `json:"limit_price"`
+	// This field is from variant [Order].
+	PositionEffect RequestPositionEffect `json:"position_effect"`
+	// This field is from variant [Order].
+	ReleasesAt time.Time `json:"releases_at"`
+	// This field is from variant [Order].
+	StopPrice string `json:"stop_price"`
+	// This field is from variant [Order].
+	Strategy OrderStrategy `json:"strategy"`
+	// This field is from variant [Order].
+	Symbol string `json:"symbol"`
+	// This field is from variant [Order].
+	TrailingLimitPx string `json:"trailing_limit_px"`
+	// This field is from variant [Order].
+	TrailingOffset string `json:"trailing_offset"`
+	// This field is from variant [Order].
+	TrailingOffsetType TrailingOffsetType `json:"trailing_offset_type"`
+	// This field is from variant [Order].
+	TrailingStopPx string `json:"trailing_stop_px"`
+	// This field is from variant [Order].
+	TrailingWatermarkPx string `json:"trailing_watermark_px"`
+	// This field is from variant [Order].
+	TrailingWatermarkTs time.Time `json:"trailing_watermark_ts"`
+	// This field is from variant [Order].
+	UnderlyingInstrumentID string `json:"underlying_instrument_id"`
+	// This field is from variant [Order].
+	UnderlyingInstrumentType SecurityType `json:"underlying_instrument_type"`
+	// This field is from variant [OcoResponse].
+	Oco []ContingentOrderResponseUnion `json:"oco"`
+	// This field is from variant [OtoResponse].
+	Triggered *ContingentOrderResponseUnion `json:"triggered"`
+	// This field is from variant [OtoResponse].
+	Triggering *ContingentOrderResponseUnion `json:"triggering"`
+	JSON       struct {
+		ID                       respjson.Field
+		AccountID                respjson.Field
+		ClientOrderID            respjson.Field
+		CreatedAt                respjson.Field
+		FilledQuantity           respjson.Field
+		LeavesQuantity           respjson.Field
+		OrderType                respjson.Field
+		Quantity                 respjson.Field
+		Side                     respjson.Field
+		Status                   respjson.Field
+		TimeInForce              respjson.Field
+		UpdatedAt                respjson.Field
+		Venue                    respjson.Field
+		AverageFillPrice         respjson.Field
+		ContingentOrder          respjson.Field
+		Details                  respjson.Field
+		EventContractView        respjson.Field
+		ExpiresAt                respjson.Field
+		ExtendedHours            respjson.Field
+		Fees                     respjson.Field
+		InstrumentID             respjson.Field
+		InstrumentName           respjson.Field
+		InstrumentType           respjson.Field
+		Legs                     respjson.Field
+		LimitOffset              respjson.Field
+		LimitPrice               respjson.Field
+		PositionEffect           respjson.Field
+		ReleasesAt               respjson.Field
+		StopPrice                respjson.Field
+		Strategy                 respjson.Field
+		Symbol                   respjson.Field
+		TrailingLimitPx          respjson.Field
+		TrailingOffset           respjson.Field
+		TrailingOffsetType       respjson.Field
+		TrailingStopPx           respjson.Field
+		TrailingWatermarkPx      respjson.Field
+		TrailingWatermarkTs      respjson.Field
+		UnderlyingInstrumentID   respjson.Field
+		UnderlyingInstrumentType respjson.Field
+		Oco                      respjson.Field
+		Triggered                respjson.Field
+		Triggering               respjson.Field
+		raw                      string
+	} `json:"-"`
+}
+
+func (u ContingentOrderResponseUnion) AsOrder() (v Order) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u ContingentOrderResponseUnion) AsOcoResponse() (v OcoResponse) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u ContingentOrderResponseUnion) AsOtoResponse() (v OtoResponse) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u ContingentOrderResponseUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *ContingentOrderResponseUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Effective action inherited from the parent order, with a fill price for the
+// displayed outcome. The NO fill price is the cached payout minus the YES fill
+// price. The payout defaults to $1 when unavailable from the instrument cache.
 // This is the order's classification, not a per-fill open/close accounting
 // attribution.
 type EventContractExecution struct {
-	// BUY or SELL of `contract_side`, inherited from the parent classification.
+	// BUY or SELL of `outcome_side`, inherited from the parent classification.
 	//
 	// Any of "BUY", "SELL".
 	Action Side `json:"action" api:"required"`
 	// Contract the parent order's effective action buys or sells.
 	//
 	// Any of "YES", "NO".
-	ContractSide EventContractSide `json:"contract_side" api:"required"`
-	// Contract payout minus the existing YES fill price. Omitted when payout data is
-	// unavailable. When a null/undefined value is observed, it indicates that there is
-	// no available data.
-	NoPrice string `json:"no_price" api:"nullable"`
+	OutcomeSide EventContractSide `json:"outcome_side" api:"required"`
+	// Fill price for `outcome_side`. When a null/undefined value is observed, it
+	// indicates that there is no available data.
+	Price string `json:"price" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Action       respjson.Field
-		ContractSide respjson.Field
-		NoPrice      respjson.Field
-		ExtraFields  map[string]respjson.Field
-		raw          string
+		Action      respjson.Field
+		OutcomeSide respjson.Field
+		Price       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
 	} `json:"-"`
 }
 
@@ -169,33 +328,34 @@ func (r *EventContractExecution) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Effective action from the recorded order classification, with NO-relative
-// prices. Existing top-level side and prices retain their YES-based meaning.
+// Effective action from the recorded order classification, with prices for the
+// displayed outcome. NO prices are the cached payout minus the corresponding YES
+// price. The payout defaults to $1 when unavailable from the instrument cache.
+// Existing top-level side and prices retain their YES-based meaning.
 type EventContractOrder struct {
-	// BUY or SELL of `contract_side`, recorded when the order was classified.
+	// BUY or SELL of `outcome_side` based on the order's recorded classification. The
+	// label can change if the engine reclassifies a queued order at release.
 	//
 	// Any of "BUY", "SELL".
 	Action Side `json:"action" api:"required"`
 	// Contract the effective action buys or sells.
 	//
 	// Any of "YES", "NO".
-	ContractSide EventContractSide `json:"contract_side" api:"required"`
-	// Contract payout minus the existing YES average fill price. Omitted before any
-	// fill or when payout data is unavailable. When a null/undefined value is
-	// observed, it indicates that there is no available data.
-	NoAverageFillPrice string `json:"no_average_fill_price" api:"nullable"`
-	// Contract payout minus the existing YES limit price. Omitted for market orders or
-	// when payout data is unavailable. When a null/undefined value is observed, it
-	// indicates that there is no available data.
-	NoLimitPrice string `json:"no_limit_price" api:"nullable"`
+	OutcomeSide EventContractSide `json:"outcome_side" api:"required"`
+	// Average fill price for `outcome_side`. Omitted before the first fill. When a
+	// null/undefined value is observed, it indicates that there is no available data.
+	AverageFillPrice string `json:"average_fill_price" api:"nullable"`
+	// Limit price for `outcome_side`. Omitted if there is no limit price. When a
+	// null/undefined value is observed, it indicates that there is no available data.
+	LimitPrice string `json:"limit_price" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Action             respjson.Field
-		ContractSide       respjson.Field
-		NoAverageFillPrice respjson.Field
-		NoLimitPrice       respjson.Field
-		ExtraFields        map[string]respjson.Field
-		raw                string
+		Action           respjson.Field
+		OutcomeSide      respjson.Field
+		AverageFillPrice respjson.Field
+		LimitPrice       respjson.Field
+		ExtraFields      map[string]respjson.Field
+		raw              string
 	} `json:"-"`
 }
 
@@ -228,10 +388,12 @@ type Execution struct {
 	Side Side `json:"side" api:"required"`
 	// Transaction timestamp in nanosecond precision (UTC).
 	TransactionTime time.Time `json:"transaction_time" api:"required" format:"date-time"`
-	// Effective action inherited from the parent order, with a NO-relative fill price.
+	// Effective action inherited from the parent order, with a fill price for the
+	// displayed outcome. The NO fill price is the cached payout minus the YES fill
+	// price. The payout defaults to $1 when unavailable from the instrument cache.
 	// This is the order's classification, not a per-fill open/close accounting
 	// attribution.
-	EventContract EventContractExecution `json:"event_contract"`
+	EventContractView EventContractExecution `json:"event_contract_view"`
 	// Fees charged to the account, broken out by kind.
 	//
 	// Amounts are in the instrument's currency, at the full precision the venue
@@ -279,7 +441,7 @@ type Execution struct {
 		Quantity                 respjson.Field
 		Side                     respjson.Field
 		TransactionTime          respjson.Field
-		EventContract            respjson.Field
+		EventContractView        respjson.Field
 		Fees                     respjson.Field
 		InstrumentID             respjson.Field
 		Legs                     respjson.Field
@@ -452,6 +614,43 @@ func (r *NewOrderMultilegRequestParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// One-cancels-other (OCO) order: filling any order cancels the others.
+//
+// The property Oco is required.
+type NewOrderOcoRequestParam struct {
+	// The linked orders.
+	Oco []OrderSubmissionRequestUnionParam `json:"oco,omitzero" api:"required"`
+	paramObj
+}
+
+func (r NewOrderOcoRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow NewOrderOcoRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NewOrderOcoRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// One-triggers-other (OTO) order: the triggered order is submitted once the
+// triggering order fills.
+//
+// The properties Triggered, Triggering are required.
+type NewOrderOtoRequestParam struct {
+	// The order submitted when the triggering order fills.
+	Triggered OrderSubmissionRequestUnionParam `json:"triggered,omitzero" api:"required"`
+	// The order that, once filled, triggers the second order.
+	Triggering OrderSubmissionRequestUnionParam `json:"triggering,omitzero" api:"required"`
+	paramObj
+}
+
+func (r NewOrderOtoRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow NewOrderOtoRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NewOrderOtoRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Request to submit a new order
 //
 // The properties OrderType, Quantity, Side, TimeInForce are required.
@@ -523,6 +722,24 @@ func (r *NewOrderRequestParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// One-cancels-other (OCO) order response.
+type OcoResponse struct {
+	// The linked orders.
+	Oco []ContingentOrderResponseUnion `json:"oco" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Oco         respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r OcoResponse) RawJSON() string { return r.JSON.raw }
+func (r *OcoResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // A trading order with its current state and execution details.
 //
 // This is the unified API representation of an order across its lifecycle,
@@ -566,7 +783,9 @@ type Order struct {
 	TimeInForce TimeInForce `json:"time_in_force" api:"required"`
 	// Timestamp of the most recent update (UTC)
 	UpdatedAt time.Time `json:"updated_at" api:"required" format:"date-time"`
-	// MIC code of the venue where the order is routed
+	// Where the order is routed: the `destination` MIC for a `DMA` order, or `ALGO`
+	// for any other strategy, including the default `SOR`, where Clear Street chooses
+	// the venue. Each execution's `venue` reports where that fill took place.
 	Venue string `json:"venue" api:"required"`
 	// Average fill price across all executions. For multileg orders this is the
 	// venue's strategy-level average when reported, else the signed net package price
@@ -574,11 +793,15 @@ type Order struct {
 	// possible. When a null/undefined value is observed, it indicates that there is no
 	// available data.
 	AverageFillPrice string `json:"average_fill_price" api:"nullable"`
+	// A submitted order, as returned in response to an order request.
+	ContingentOrder ContingentOrderResponseUnion `json:"contingent_order"`
 	// Contains execution, rejection or cancellation details, if any
 	Details []string `json:"details"`
-	// Effective action from the recorded order classification, with NO-relative
-	// prices. Existing top-level side and prices retain their YES-based meaning.
-	EventContract EventContractOrder `json:"event_contract"`
+	// Effective action from the recorded order classification, with prices for the
+	// displayed outcome. NO prices are the cached payout minus the corresponding YES
+	// price. The payout defaults to $1 when unavailable from the instrument cache.
+	// Existing top-level side and prices retain their YES-based meaning.
+	EventContractView EventContractOrder `json:"event_contract_view"`
 	// Timestamp when the order will expire (UTC). Present when time_in_force is
 	// GOOD_TILL_DATE. When a null/undefined value is observed, it indicates it does
 	// not apply.
@@ -597,6 +820,10 @@ type Order struct {
 	// multileg strategy whose legs are reported individually in `legs[]`. When a
 	// null/undefined value is observed, it indicates it does not apply.
 	InstrumentID string `json:"instrument_id" api:"nullable" format:"uuid"`
+	// Full name of the instrument. `null` for options, for a multileg strategy whose
+	// legs are reported individually in `legs[]`, or when the name is unavailable.
+	// When a null/undefined value is observed, it indicates it does not apply.
+	InstrumentName string `json:"instrument_name" api:"nullable"`
 	// Type of security. `null` when the order is a multileg strategy whose legs are
 	// reported individually in `legs[]`. When a null/undefined value is observed, it
 	// indicates it does not apply.
@@ -614,6 +841,14 @@ type Order struct {
 	// Limit price (for LIMIT and STOP_LIMIT orders) When a null/undefined value is
 	// observed, it indicates it does not apply.
 	LimitPrice string `json:"limit_price" api:"nullable"`
+	// Whether the order opens or closes a position, as determined when the order was
+	// accepted. A `SELL` that opens a position is a short sale; a `BUY` that closes
+	// one covers a short. `null` for a multileg order, whose legs report their own
+	// `position_effect`. When a null/undefined value is observed, it indicates it does
+	// not apply.
+	//
+	// Any of "OPEN", "CLOSE".
+	PositionEffect RequestPositionEffect `json:"position_effect" api:"nullable"`
 	// Scheduled release time for orders awaiting release. When a null/undefined value
 	// is observed, it indicates it does not apply.
 	ReleasesAt time.Time `json:"releases_at" api:"nullable" format:"date-time"`
@@ -677,16 +912,19 @@ type Order struct {
 		UpdatedAt                respjson.Field
 		Venue                    respjson.Field
 		AverageFillPrice         respjson.Field
+		ContingentOrder          respjson.Field
 		Details                  respjson.Field
-		EventContract            respjson.Field
+		EventContractView        respjson.Field
 		ExpiresAt                respjson.Field
 		ExtendedHours            respjson.Field
 		Fees                     respjson.Field
 		InstrumentID             respjson.Field
+		InstrumentName           respjson.Field
 		InstrumentType           respjson.Field
 		Legs                     respjson.Field
 		LimitOffset              respjson.Field
 		LimitPrice               respjson.Field
+		PositionEffect           respjson.Field
 		ReleasesAt               respjson.Field
 		StopPrice                respjson.Field
 		Strategy                 respjson.Field
@@ -757,6 +995,9 @@ type OrderLeg struct {
 	// be resolved. When a null/undefined value is observed, it indicates it does not
 	// apply.
 	InstrumentID string `json:"instrument_id" api:"nullable" format:"uuid"`
+	// Full name of this leg's instrument. `null` for option legs or when unavailable.
+	// When a null/undefined value is observed, it indicates it does not apply.
+	InstrumentName string `json:"instrument_name" api:"nullable"`
 	// Type of security for this leg. `null` when the leg's instrument could not be
 	// resolved. When a null/undefined value is observed, it indicates it does not
 	// apply.
@@ -786,6 +1027,7 @@ type OrderLeg struct {
 		Side                     respjson.Field
 		AverageFillPrice         respjson.Field
 		InstrumentID             respjson.Field
+		InstrumentName           respjson.Field
 		InstrumentType           respjson.Field
 		PositionEffect           respjson.Field
 		Symbol                   respjson.Field
@@ -846,7 +1088,8 @@ func (r *OrderPreview) UnmarshalJSON(data []byte) error {
 
 // Monetary size of the previewed order.
 type OrderPreviewAmount struct {
-	// Total cash impact of the order before estimated fees and commissions.
+	// Total cash impact of the order before estimated fees and commissions. For a
+	// sale, what its fills receive.
 	GrossAmount string `json:"gross_amount" api:"required"`
 	// Total cash impact of the order after estimated fees and commissions:
 	// `gross_amount` with `fees.total` applied. For an order that receives cash, a
@@ -1416,17 +1659,52 @@ func OrderSubmissionRequestParamOfNewOrderMultilegRequest(legs []NewOrderMultile
 	return OrderSubmissionRequestUnionParam{OfNewOrderMultilegRequest: &variant}
 }
 
+func OrderSubmissionRequestParamOfNewOrderOtoRequest[
+	T NewOrderMultilegRequestParam | NewOrderRequestParam | NewOrderOtoRequestParam | NewOrderOcoRequestParam, T1 NewOrderMultilegRequestParam | NewOrderRequestParam | NewOrderOtoRequestParam | NewOrderOcoRequestParam,
+](triggered T, triggering T1) OrderSubmissionRequestUnionParam {
+	var variant NewOrderOtoRequestParam
+	switch v := any(triggered).(type) {
+	case NewOrderMultilegRequestParam:
+		variant.Triggered.OfNewOrderMultilegRequest = &v
+	case NewOrderRequestParam:
+		variant.Triggered.OfNewOrderRequest = &v
+	case NewOrderOtoRequestParam:
+		variant.Triggered.OfNewOrderOtoRequest = &v
+	case NewOrderOcoRequestParam:
+		variant.Triggered.OfNewOrderOcoRequest = &v
+	}
+	switch v := any(triggering).(type) {
+	case NewOrderMultilegRequestParam:
+		variant.Triggering.OfNewOrderMultilegRequest = &v
+	case NewOrderRequestParam:
+		variant.Triggering.OfNewOrderRequest = &v
+	case NewOrderOtoRequestParam:
+		variant.Triggering.OfNewOrderOtoRequest = &v
+	case NewOrderOcoRequestParam:
+		variant.Triggering.OfNewOrderOcoRequest = &v
+	}
+	return OrderSubmissionRequestUnionParam{OfNewOrderOtoRequest: &variant}
+}
+
+func OrderSubmissionRequestParamOfNewOrderOcoRequest(oco []OrderSubmissionRequestUnionParam) OrderSubmissionRequestUnionParam {
+	var variant NewOrderOcoRequestParam
+	variant.Oco = oco
+	return OrderSubmissionRequestUnionParam{OfNewOrderOcoRequest: &variant}
+}
+
 // Only one field can be non-zero.
 //
 // Use [param.IsOmitted] to confirm if a field is set.
 type OrderSubmissionRequestUnionParam struct {
 	OfNewOrderMultilegRequest *NewOrderMultilegRequestParam `json:",omitzero,inline"`
 	OfNewOrderRequest         *NewOrderRequestParam         `json:",omitzero,inline"`
+	OfNewOrderOtoRequest      *NewOrderOtoRequestParam      `json:",omitzero,inline"`
+	OfNewOrderOcoRequest      *NewOrderOcoRequestParam      `json:",omitzero,inline"`
 	paramUnion
 }
 
 func (u OrderSubmissionRequestUnionParam) MarshalJSON() ([]byte, error) {
-	return param.MarshalUnion(u, u.OfNewOrderMultilegRequest, u.OfNewOrderRequest)
+	return param.MarshalUnion(u, u.OfNewOrderMultilegRequest, u.OfNewOrderRequest, u.OfNewOrderOtoRequest, u.OfNewOrderOcoRequest)
 }
 func (u *OrderSubmissionRequestUnionParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, u)
@@ -1444,6 +1722,27 @@ const (
 	OrderTypeTrailingStopLimit OrderType = "TRAILING_STOP_LIMIT"
 	OrderTypeOther             OrderType = "OTHER"
 )
+
+// One-triggers-other (OTO) order response.
+type OtoResponse struct {
+	// The order submitted when the triggering order fills.
+	Triggered ContingentOrderResponseUnion `json:"triggered" api:"required"`
+	// The order that, once filled, triggers the second order.
+	Triggering ContingentOrderResponseUnion `json:"triggering" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Triggered   respjson.Field
+		Triggering  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r OtoResponse) RawJSON() string { return r.JSON.raw }
+func (r *OtoResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
 
 // Request to replace (modify) an existing order
 //

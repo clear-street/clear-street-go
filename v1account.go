@@ -483,6 +483,7 @@ const (
 	ActivityTypeCorporateAction ActivityType = "CORPORATE_ACTION"
 	ActivityTypeTaxWithholding  ActivityType = "TAX_WITHHOLDING"
 	ActivityTypeAdjustment      ActivityType = "ADJUSTMENT"
+	ActivityTypeRewards         ActivityType = "REWARDS"
 	ActivityTypeOther           ActivityType = "OTHER"
 )
 
@@ -680,7 +681,8 @@ type NonTradeActivity struct {
 	// Categorization for the activity.
 	//
 	// Any of "MONEY_MOVEMENT", "INTEREST", "FEE", "DIVIDEND", "OPTION_EVENT",
-	// "TRANSFER", "CORPORATE_ACTION", "TAX_WITHHOLDING", "ADJUSTMENT", "OTHER".
+	// "TRANSFER", "CORPORATE_ACTION", "TAX_WITHHOLDING", "ADJUSTMENT", "REWARDS",
+	// "OTHER".
 	ActivityType ActivityType `json:"activity_type" api:"required"`
 	// Cash amount change.
 	Amount string `json:"amount" api:"required"`
@@ -1056,7 +1058,8 @@ type V1AccountGetNonTradeActivitiesParams struct {
 	// `activity_type=dividend,fee`.
 	//
 	// Any of "MONEY_MOVEMENT", "INTEREST", "FEE", "DIVIDEND", "OPTION_EVENT",
-	// "TRANSFER", "CORPORATE_ACTION", "TAX_WITHHOLDING", "ADJUSTMENT", "OTHER".
+	// "TRANSFER", "CORPORATE_ACTION", "TAX_WITHHOLDING", "ADJUSTMENT", "REWARDS",
+	// "OTHER".
 	ActivityType []string `query:"activity_type,omitzero" json:"-"`
 	paramObj
 }

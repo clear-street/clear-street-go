@@ -30,9 +30,15 @@ func TestV1InstrumentDataGetAllInstrumentEventsWithOptionalParams(t *testing.T) 
 		EventTypes:    []clearstreet.AllEventsEventType{clearstreet.AllEventsEventTypeEarnings},
 		FromDate:      clearstreet.String("from_date"),
 		InstrumentIDs: []clearstreet.InstrumentIDOrSymbol{"x"},
-		PageSize:      clearstreet.Int(1),
-		PageToken:     clearstreet.String("U3RhaW5sZXNzIHJvY2tz"),
-		ToDate:        clearstreet.String("to_date"),
+		MarketCap: clearstreet.V1InstrumentDataGetAllInstrumentEventsParamsMarketCap{
+			Gt:  clearstreet.Float(0),
+			Gte: clearstreet.Float(0),
+			Lt:  clearstreet.Float(0),
+			Lte: clearstreet.Float(0),
+		},
+		PageSize:  clearstreet.Int(1),
+		PageToken: clearstreet.String("U3RhaW5sZXNzIHJvY2tz"),
+		ToDate:    clearstreet.String("to_date"),
 	})
 	if err != nil {
 		var apierr *clearstreet.Error
