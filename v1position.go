@@ -46,6 +46,10 @@ func NewV1PositionService(opts ...option.RequestOption) (r V1PositionService) {
 // the updated instruction with status `CANCEL_REQUESTED`. The terminal `CANCELLED`
 // or `CANCEL_FAILED` state arrives asynchronously and is observable via subsequent
 // GETs.
+//
+// Only an `EXERCISE` can be cancelled. `DO_NOT_EXERCISE` and `CONTRARY_EXERCISE`
+// instructions go to the clearing house as soon as they are submitted and are
+// final; cancelling one is rejected with reason `CANCEL_NOT_PERMITTED`.
 func (r *V1PositionService) CancelPositionInstruction(ctx context.Context, instructionID string, body V1PositionCancelPositionInstructionParams, opts ...option.RequestOption) (res *V1PositionCancelPositionInstructionResponse, err error) {
 	opts = slices.Concat(r.options, opts)
 	if instructionID == "" {
@@ -258,8 +262,9 @@ type PositionInstruction struct {
 	ID string `json:"id" api:"required" format:"uuid"`
 	// Account the instruction belongs to.
 	AccountID int64 `json:"account_id" api:"required"`
-	// Caller-supplied idempotency key echoed from the submit request; the
-	// server-assigned fallback when none was supplied.
+	// Caller-supplied reference echoed from the submit request; the server-assigned
+	// fallback when none was supplied. Not required to be unique; address the
+	// instruction by `id`.
 	ClientInstructionID string `json:"client_instruction_id" api:"required"`
 	// The action this instruction requests.
 	//
@@ -379,7 +384,7 @@ func (r *PositionInstructionRejection) UnmarshalJSON(data []byte) error {
 //   - `ACCEPTED`: terminal — accepted by the clearing venue.
 //   - `REJECTED`: terminal rejection; `rejection_reason` carries the detail. Covers
 //     both venue-reported rejections and rejections raised before the instruction
-//     reached the clearing venue (e.g. duplicate `client_instruction_id`,
+//     reached the clearing venue (e.g. a duplicate of a live instruction,
 //     `DO_NOT_EXERCISE` / `CONTRARY_EXERCISE` submitted on a non-expiry day,
 //     insufficient position, or an instrument that does not resolve).
 //   - `CANCEL_REQUESTED`: cancel accepted; final cancel state pending.
@@ -414,8 +419,12 @@ type PositionInstructionSubmissionRequestParam struct {
 	InstrumentID string `json:"instrument_id" api:"required" format:"uuid"`
 	// Number of contracts to include in the instruction.
 	Quantity string `json:"quantity" api:"required"`
-	// Caller-supplied idempotency key. Echoed on the response. The server generates a
-	// unique id when omitted.
+	// Caller-supplied reference, echoed on the response; the server generates one when
+	// omitted. Not required to be unique and never used to address the instruction:
+	// cancel and look it up by the server-assigned `id`. Resubmitting an instruction
+	// that is still live for the same contract, instruction type and business day is
+	// rejected with `DUPLICATE_INSTRUCTION`, whose `existing_id` is the live
+	// instruction's `id`.
 	ClientInstructionID param.Opt[string] `json:"client_instruction_id,omitzero"`
 	paramObj
 }
