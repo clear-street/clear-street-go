@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.0](https://github.com/clear-street/clear-street-go/compare/v0.18.0...v0.19.0) (2026-12-19)
+
+
+### Features
+
+* **api:** api update ([0e23246](https://github.com/clear-street/clear-street-go/commit/0e232468fed99f1853c54bf04486aef5d604f1cf))
+
+
+### Bug Fixes
+
+* **api:** codegen update ([3b889df](https://github.com/clear-street/clear-street-go/commit/3b889dfcbf14f3ef4adaaf12e180ba1b7ce638d8))
+
 ## [0.18.0](https://github.com/clear-street/clear-street-go/compare/v0.17.0...v0.18.0) (2026-12-17)
 
 
