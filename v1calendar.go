@@ -253,9 +253,9 @@ type MarketStatus struct {
 	//
 	// Any of "overnight", "pre_market", "regular", "after_hours", "weekend".
 	NextSession MarketSessionType `json:"next_session" api:"nullable"`
-	// Schedule of `next_session`, wherever it falls in `today_sessions` or
-	// `next_sessions`. Null if `date` is not today. When a null/undefined value is
-	// observed, it indicates it does not apply.
+	// Schedule of `next_session`. It can fall after `next_sessions` when the next
+	// trading day's session is already open. Null if `date` is not today. When a
+	// null/undefined value is observed, it indicates it does not apply.
 	NextSessionWindow SessionSchedule `json:"next_session_window" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
