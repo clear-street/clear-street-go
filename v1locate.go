@@ -153,7 +153,9 @@ type LocateList []Locate
 type LocateRate struct {
 	// Instrument id the rate applies to.
 	InstrumentID string `json:"instrument_id" api:"required" format:"uuid"`
-	// Borrow rate, expressed as a decimal (e.g. 0.037012 for 3.7012%).
+	// Annualized borrow rate as a signed decimal (e.g. 0.037012 for 3.7012%). A
+	// positive rate is a credit to the account that holds the short position; a
+	// negative rate is a charge.
 	Rate string `json:"rate" api:"required"`
 	// When the rate was requested from the locates venue.
 	AsOf time.Time `json:"as_of" api:"nullable" format:"date-time"`
