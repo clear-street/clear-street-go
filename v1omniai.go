@@ -103,6 +103,7 @@ const (
 	CapabilityOpenChart              Capability = "OPEN_CHART"
 	CapabilityOpenScreener           Capability = "OPEN_SCREENER"
 	CapabilityOpenEntitlementConsent Capability = "OPEN_ENTITLEMENT_CONSENT"
+	CapabilityPrefillMultilegOrder   Capability = "PREFILL_MULTILEG_ORDER"
 	CapabilityRenderUi               Capability = "RENDER_UI"
 )
 
@@ -521,6 +522,10 @@ func (r *PrefillModifyOrderAction) UnmarshalJSON(data []byte) error {
 // Request to replace (modify) an existing order
 //
 // At least one field must be provided.
+//
+// A multileg replacement accepts only `quantity` and `limit_price`. Setting any
+// other replace field returns HTTP 400. The engine rejects a multileg replacement
+// until the leg fills match the strategy ratios.
 type PrefillModifyOrderRequest struct {
 	// Account ID that owns the order.
 	AccountID int64 `json:"account_id"`
@@ -563,6 +568,74 @@ type PrefillModifyOrderRequest struct {
 // Returns the unmodified JSON received from the API
 func (r PrefillModifyOrderRequest) RawJSON() string { return r.JSON.raw }
 func (r *PrefillModifyOrderRequest) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Multileg strategy prefill action.
+type PrefillNewMultilegOrderAction struct {
+	// Multileg orders to prefill using the same shape accepted by the orders API.
+	Orders []PrefillNewMultilegOrderRequest `json:"orders" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Orders      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r PrefillNewMultilegOrderAction) RawJSON() string { return r.JSON.raw }
+func (r *PrefillNewMultilegOrderAction) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Request to submit a new multileg order strategy. Replace the example option
+// symbols with contracts available to trade.
+type PrefillNewMultilegOrderRequest struct {
+	// Legs that compose the strategy. A strategy has 2 to 4 legs on one underlier and
+	// must form a supported strategy.
+	Legs []NewOrderMultilegLegRequest `json:"legs" api:"required"`
+	// Type of order. A multileg order accepts `MARKET` or `LIMIT` only.
+	//
+	// Any of "MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP",
+	// "TRAILING_STOP_LIMIT".
+	OrderType RequestOrderType `json:"order_type" api:"required"`
+	// Time in force. `MARKET` orders require `DAY`. `LIMIT` orders accept `DAY` or
+	// `GOOD_TILL_CANCEL`.
+	//
+	// Any of "DAY", "GOOD_TILL_CANCEL", "IMMEDIATE_OR_CANCEL", "FILL_OR_KILL",
+	// "GOOD_TILL_DATE", "AT_OPEN", "AT_CLOSE".
+	TimeInForce RequestTimeInForce `json:"time_in_force" api:"required"`
+	// Optional client-provided unique ID (idempotency). Required to be unique per
+	// account.
+	ID string `json:"id" api:"nullable"`
+	// Interaction-tracking identity. Absent on messages created before tracking. When
+	// a null/undefined value is observed, it indicates that there is no available
+	// data.
+	ItemID string `json:"item_id" api:"nullable" format:"uuid"`
+	// Net price per strategy unit. Required for `LIMIT` orders. A positive price is a
+	// debit, a negative price is a credit, and zero is allowed.
+	LimitPrice string `json:"limit_price" api:"nullable"`
+	// Number of strategy units to trade. The quantity of each leg is `quantity`
+	// multiplied by the leg's `ratio`. Defaults to 1.
+	Quantity string `json:"quantity"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Legs        respjson.Field
+		OrderType   respjson.Field
+		TimeInForce respjson.Field
+		ID          respjson.Field
+		ItemID      respjson.Field
+		LimitPrice  respjson.Field
+		Quantity    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r PrefillNewMultilegOrderRequest) RawJSON() string { return r.JSON.raw }
+func (r *PrefillNewMultilegOrderRequest) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -679,12 +752,14 @@ func (r *PrefillNewOrderRequest) UnmarshalJSON(data []byte) error {
 // PrefillOrderActionUnion contains all possible properties and values from
 // [PrefillOrderActionPrefillNewOrderAction],
 // [PrefillOrderActionPrefillCancelOrderAction],
-// [PrefillOrderActionPrefillModifyOrderAction].
+// [PrefillOrderActionPrefillModifyOrderAction],
+// [PrefillOrderActionPrefillNewMultilegOrderAction].
 //
 // Use the methods beginning with 'As' to cast the union to one of its variants.
 type PrefillOrderActionUnion struct {
 	// This field is a union of [[]PrefillNewOrderRequest],
-	// [[]PrefillCancelOrderRequest], [[]PrefillModifyOrderRequest]
+	// [[]PrefillCancelOrderRequest], [[]PrefillModifyOrderRequest],
+	// [[]PrefillNewMultilegOrderRequest]
 	Orders     PrefillOrderActionUnionOrders `json:"orders"`
 	ActionType string                        `json:"action_type"`
 	JSON       struct {
@@ -709,6 +784,11 @@ func (u PrefillOrderActionUnion) AsPrefillModifyOrderAction() (v PrefillOrderAct
 	return
 }
 
+func (u PrefillOrderActionUnion) AsPrefillNewMultilegOrderAction() (v PrefillOrderActionPrefillNewMultilegOrderAction) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
 // Returns the unmodified JSON received from the API
 func (u PrefillOrderActionUnion) RawJSON() string { return u.JSON.raw }
 
@@ -725,7 +805,7 @@ func (r *PrefillOrderActionUnion) UnmarshalJSON(data []byte) error {
 //
 // If the underlying value is not a json object, one of the following properties
 // will be valid: OfPrefillNewOrderRequestArray OfPrefillCancelOrderRequestArray
-// OfPrefillModifyOrderRequestArray]
+// OfPrefillModifyOrderRequestArray OfPrefillNewMultilegOrderRequestArray]
 type PrefillOrderActionUnionOrders struct {
 	// This field will be present if the value is a [[]PrefillNewOrderRequest] instead
 	// of an object.
@@ -736,11 +816,15 @@ type PrefillOrderActionUnionOrders struct {
 	// This field will be present if the value is a [[]PrefillModifyOrderRequest]
 	// instead of an object.
 	OfPrefillModifyOrderRequestArray []PrefillModifyOrderRequest `json:",inline"`
-	JSON                             struct {
-		OfPrefillNewOrderRequestArray    respjson.Field
-		OfPrefillCancelOrderRequestArray respjson.Field
-		OfPrefillModifyOrderRequestArray respjson.Field
-		raw                              string
+	// This field will be present if the value is a [[]PrefillNewMultilegOrderRequest]
+	// instead of an object.
+	OfPrefillNewMultilegOrderRequestArray []PrefillNewMultilegOrderRequest `json:",inline"`
+	JSON                                  struct {
+		OfPrefillNewOrderRequestArray         respjson.Field
+		OfPrefillCancelOrderRequestArray      respjson.Field
+		OfPrefillModifyOrderRequestArray      respjson.Field
+		OfPrefillNewMultilegOrderRequestArray respjson.Field
+		raw                                   string
 	} `json:"-"`
 }
 
@@ -802,6 +886,25 @@ type PrefillOrderActionPrefillModifyOrderAction struct {
 // Returns the unmodified JSON received from the API
 func (r PrefillOrderActionPrefillModifyOrderAction) RawJSON() string { return r.JSON.raw }
 func (r *PrefillOrderActionPrefillModifyOrderAction) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Create one or more new multileg strategy orders.
+type PrefillOrderActionPrefillNewMultilegOrderAction struct {
+	// Any of "NEW_MULTILEG".
+	ActionType string `json:"action_type" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ActionType  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+	PrefillNewMultilegOrderAction
+}
+
+// Returns the unmodified JSON received from the API
+func (r PrefillOrderActionPrefillNewMultilegOrderAction) RawJSON() string { return r.JSON.raw }
+func (r *PrefillOrderActionPrefillNewMultilegOrderAction) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 

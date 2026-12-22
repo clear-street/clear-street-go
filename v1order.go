@@ -406,9 +406,6 @@ type Execution struct {
 	// whose legs are reported individually in `legs[]`. When a null/undefined value is
 	// observed, it indicates it does not apply.
 	InstrumentID string `json:"instrument_id" api:"nullable" format:"uuid"`
-	// > **Alpha** — this field is experimental and may change or be removed at any
-	// > time.
-	//
 	// Individual legs of a strategy-level multileg fill. Omitted for single-security
 	// and individual-leg fills.
 	Legs []ExecutionLeg `json:"legs"`
@@ -552,23 +549,69 @@ func (r *Fees) UnmarshalJSON(data []byte) error {
 type InstrumentIDOrSymbol = string
 
 // A single leg in a multileg strategy request.
+type NewOrderMultilegLegRequest struct {
+	// Trading symbol (e.g. "AAPL" or OSI symbol for options)
+	InstrumentID SecurityIdentifier `json:"instrument_id" api:"required"`
+	// Open or close intent for this leg. Use `OPEN` or `CLOSE`.
+	//
+	// Any of "OPEN", "CLOSE".
+	PositionIntent RequestPositionEffect `json:"position_intent" api:"required"`
+	// Positive whole number of contracts this leg trades per strategy unit. The ratios
+	// across all legs must be in lowest terms: send 1 and 1, not 2 and 2.
+	Ratio string `json:"ratio" api:"required"`
+	// Leg side (BUY or SELL).
+	//
+	// Any of "BUY", "SELL".
+	Side Side `json:"side" api:"required"`
+	// Optional client reference for the leg. The order response does not return it.
+	ID string `json:"id" api:"nullable"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		InstrumentID   respjson.Field
+		PositionIntent respjson.Field
+		Ratio          respjson.Field
+		Side           respjson.Field
+		ID             respjson.Field
+		ExtraFields    map[string]respjson.Field
+		raw            string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r NewOrderMultilegLegRequest) RawJSON() string { return r.JSON.raw }
+func (r *NewOrderMultilegLegRequest) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this NewOrderMultilegLegRequest to a
+// NewOrderMultilegLegRequestParam.
 //
-// The properties Ratio, Side are required.
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// NewOrderMultilegLegRequestParam.Overrides()
+func (r NewOrderMultilegLegRequest) ToParam() NewOrderMultilegLegRequestParam {
+	return param.Override[NewOrderMultilegLegRequestParam](json.RawMessage(r.RawJSON()))
+}
+
+// A single leg in a multileg strategy request.
+//
+// The properties InstrumentID, PositionIntent, Ratio, Side are required.
 type NewOrderMultilegLegRequestParam struct {
-	// Ratio for the leg.
+	// Trading symbol (e.g. "AAPL" or OSI symbol for options)
+	InstrumentID SecurityIdentifier `json:"instrument_id" api:"required"`
+	// Open or close intent for this leg. Use `OPEN` or `CLOSE`.
+	//
+	// Any of "OPEN", "CLOSE".
+	PositionIntent RequestPositionEffect `json:"position_intent,omitzero" api:"required"`
+	// Positive whole number of contracts this leg trades per strategy unit. The ratios
+	// across all legs must be in lowest terms: send 1 and 1, not 2 and 2.
 	Ratio string `json:"ratio" api:"required"`
 	// Leg side (BUY or SELL).
 	//
 	// Any of "BUY", "SELL".
 	Side Side `json:"side,omitzero" api:"required"`
-	// Optional leg reference identifier.
+	// Optional client reference for the leg. The order response does not return it.
 	ID param.Opt[string] `json:"id,omitzero"`
-	// Trading symbol (e.g. "AAPL" or OSI symbol for options)
-	InstrumentID param.Opt[SecurityIdentifier] `json:"instrument_id,omitzero"`
-	// Required. Open/close intent for this leg.
-	//
-	// Any of "OPEN", "CLOSE".
-	PositionIntent RequestPositionEffect `json:"position_intent,omitzero"`
 	paramObj
 }
 
@@ -580,18 +623,21 @@ func (r *NewOrderMultilegLegRequestParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Request to submit a new multileg order strategy.
+// Request to submit a new multileg order strategy. Replace the example option
+// symbols with contracts available to trade.
 //
 // The properties Legs, OrderType, TimeInForce are required.
 type NewOrderMultilegRequestParam struct {
-	// Legs that compose the strategy.
+	// Legs that compose the strategy. A strategy has 2 to 4 legs on one underlier and
+	// must form a supported strategy.
 	Legs []NewOrderMultilegLegRequestParam `json:"legs,omitzero" api:"required"`
-	// Type of order (currently MARKET or LIMIT for multileg strategy submission)
+	// Type of order. A multileg order accepts `MARKET` or `LIMIT` only.
 	//
 	// Any of "MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP",
 	// "TRAILING_STOP_LIMIT".
 	OrderType RequestOrderType `json:"order_type,omitzero" api:"required"`
-	// Time in force
+	// Time in force. `MARKET` orders require `DAY`. `LIMIT` orders accept `DAY` or
+	// `GOOD_TILL_CANCEL`.
 	//
 	// Any of "DAY", "GOOD_TILL_CANCEL", "IMMEDIATE_OR_CANCEL", "FILL_OR_KILL",
 	// "GOOD_TILL_DATE", "AT_OPEN", "AT_CLOSE".
@@ -599,9 +645,11 @@ type NewOrderMultilegRequestParam struct {
 	// Optional client-provided unique ID (idempotency). Required to be unique per
 	// account.
 	ID param.Opt[string] `json:"id,omitzero"`
-	// Strategy price, required for LIMIT orders.
+	// Net price per strategy unit. Required for `LIMIT` orders. A positive price is a
+	// debit, a negative price is a credit, and zero is allowed.
 	LimitPrice param.Opt[string] `json:"limit_price,omitzero"`
-	// Optional strategy-level quantity. Multiplies leg quantities. Defaults to 1.
+	// Number of strategy units to trade. The quantity of each leg is `quantity`
+	// multiplied by the leg's `ratio`. Defaults to 1.
 	Quantity param.Opt[string] `json:"quantity,omitzero"`
 	paramObj
 }
@@ -763,9 +811,10 @@ type Order struct {
 	// Any of "MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP",
 	// "TRAILING_STOP_LIMIT", "OTHER".
 	OrderType OrderType `json:"order_type" api:"required"`
-	// Total order quantity
+	// Total order quantity. For a multileg order, the number of strategy units.
 	Quantity string `json:"quantity" api:"required"`
-	// Side of the order (BUY or SELL)
+	// Side of the order (BUY or SELL). Always `BUY` for a multileg order; each leg
+	// reports its own side in `legs[]`.
 	//
 	// Any of "BUY", "SELL".
 	Side Side `json:"side" api:"required"`
@@ -830,9 +879,6 @@ type Order struct {
 	//
 	// Any of "COMMON_STOCK", "INDEX", "OPTION", "CASH", "EVENT_CONTRACT".
 	InstrumentType SecurityType `json:"instrument_type" api:"nullable"`
-	// > **Alpha** — this field is experimental and may change or be removed at any
-	// > time.
-	//
 	// Individual legs of a multileg strategy order. Omitted for single-leg orders.
 	Legs []OrderLeg `json:"legs"`
 	// Limit offset for trailing stop-limit orders (signed) When a null/undefined value
@@ -886,10 +932,11 @@ type Order struct {
 	// indicates it does not apply.
 	TrailingWatermarkTs time.Time `json:"trailing_watermark_ts" api:"nullable" format:"date-time"`
 	// Instrument ID of the option's underlying instrument. Populated only for options
-	// orders. A `null` means one of two things: the order is not an option, so the
-	// field does not apply; or the order is an option whose underlier has not yet been
-	// resolved. When a null/undefined value is observed, it indicates it does not
-	// apply.
+	// orders. A `null` means one of three things: the order is not an option, so the
+	// field does not apply; the order is an option whose underlier has not yet been
+	// resolved; or the order is a multileg strategy, whose legs report their own
+	// underliers in `legs[]`. When a null/undefined value is observed, it indicates it
+	// does not apply.
 	UnderlyingInstrumentID string `json:"underlying_instrument_id" api:"nullable" format:"uuid"`
 	// Type of the underlying instrument, alongside `underlying_instrument_id`. When a
 	// null/undefined value is observed, it indicates it does not apply.
@@ -986,10 +1033,9 @@ type OrderLeg struct {
 	//
 	// Any of "BUY", "SELL".
 	Side Side `json:"side" api:"required"`
-	// Average fill price for this leg across its executions, as reported by the venue
-	// (FIX 6 on an individual-leg 442=2 execution report). `null` when the leg has no
-	// fills (no data), not `0`. When a null/undefined value is observed, it indicates
-	// that there is no available data.
+	// Average fill price for this leg across its executions, as reported by the venue.
+	// `null` when the leg has no fills (no data), not `0`. When a null/undefined value
+	// is observed, it indicates that there is no available data.
 	AverageFillPrice string `json:"average_fill_price" api:"nullable"`
 	// Instrument identifier for this leg. `null` when the leg's instrument could not
 	// be resolved. When a null/undefined value is observed, it indicates it does not
@@ -1747,6 +1793,10 @@ func (r *OtoResponse) UnmarshalJSON(data []byte) error {
 // Request to replace (modify) an existing order
 //
 // At least one field must be provided.
+//
+// A multileg replacement accepts only `quantity` and `limit_price`. Setting any
+// other replace field returns HTTP 400. The engine rejects a multileg replacement
+// until the leg fills match the strategy ratios.
 type ReplaceOrderRequestParam struct {
 	// New limit offset for trailing stop-limit orders (signed)
 	LimitOffset param.Opt[string] `json:"limit_offset,omitzero"`
@@ -2098,9 +2148,6 @@ type V1OrderGetOrderByIDParams struct {
 type V1OrderGetOrdersParams struct {
 	// The start date and time for the query range, inclusive (ISO 8601 format)
 	From param.Opt[time.Time] `query:"from,omitzero" format:"date-time" json:"-"`
-	// > **Alpha** — this parameter is experimental and may change or be removed at any
-	// > time.
-	//
 	// Filter by whether the order is a multileg strategy. Omitted returns all orders;
 	// true returns only multileg orders; false excludes them.
 	IsMultiLeg param.Opt[bool] `query:"is_multi_leg,omitzero" json:"-"`
@@ -2216,6 +2263,10 @@ type V1OrderReplaceOrderParams struct {
 	// Request to replace (modify) an existing order
 	//
 	// At least one field must be provided.
+	//
+	// A multileg replacement accepts only `quantity` and `limit_price`. Setting any
+	// other replace field returns HTTP 400. The engine rejects a multileg replacement
+	// until the leg fills match the strategy ratios.
 	ReplaceOrderRequest ReplaceOrderRequestParam
 	paramObj
 }
