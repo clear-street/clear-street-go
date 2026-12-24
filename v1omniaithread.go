@@ -233,6 +233,7 @@ const (
 //
 // The property Text is required.
 type CreateMessageRequestParam struct {
+	// Follow-up message. Tabs and line breaks are the only allowed control characters.
 	Text string `json:"text" api:"required"`
 	// Selected account for creation or the first account-linked turn. Omit for an
 	// unlinked conversation. An existing account link remains authoritative even when
@@ -290,8 +291,11 @@ type CreateThreadRequestParam struct {
 	// Selected account for creation or the first account-linked turn. Omit for an
 	// unlinked conversation. An existing account link remains authoritative even when
 	// another account is selected.
-	AccountID    param.Opt[int64]  `json:"account_id,omitzero"`
-	Text         param.Opt[string] `json:"text,omitzero"`
+	AccountID param.Opt[int64] `json:"account_id,omitzero"`
+	// Instant-chat message. Tabs and line breaks are the only allowed control
+	// characters.
+	Text param.Opt[string] `json:"text,omitzero"`
+	// Research thesis. Tabs and line breaks are the only allowed control characters.
 	Thesis       param.Opt[string] `json:"thesis,omitzero"`
 	Capabilities []Capability      `json:"capabilities,omitzero"`
 	// Snapshots for the first instant-chat message. Omit to attach no new context.
