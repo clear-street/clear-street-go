@@ -111,8 +111,7 @@ func (r *V1InstrumentService) GetPredictionCategories(ctx context.Context, opts 
 // ignoring case and punctuation; text with no searchable word, such as `the`,
 // matches nothing. A word of four or more letters that matches nothing is replaced
 // by up to three close spellings. Without `sort_by`, the best match comes first,
-// closest spellings first. Search covers listable events unless
-// `include_settled=true`.
+// closest spellings first. Search covers listable events by default.
 //
 // With `include_settled=true`, settled and expired events are listed too: every
 // market counts as listable for `categories`, `title`, `open_at.*`, `close_at.*`,
@@ -161,6 +160,14 @@ func (r *V1InstrumentService) GetPredictionCategories(ctx context.Context, opts 
 // markets belong to, each once, and the other filters still apply. Ids that match
 // no market are reported: `207` with the events found and the missing ids in
 // `error.details`, or `404` when none matched.
+//
+// `event_codes` (1-100 case-insensitive codes) looks up events in any lifecycle
+// state. Markets in every status are eligible for aggregates and filters,
+// regardless of `include_settled`. Explicit filters such as `statuses` still
+// apply. Unknown codes appear as uppercase `event_code` entries in `error.details`
+// with `207` when at least one code exists, or `404` when none exist. Filters and
+// pagination do not affect which codes are reported as unknown. Use either
+// `event_codes` or `market_ids` per request.
 func (r *V1InstrumentService) GetPredictionEvents(ctx context.Context, query V1InstrumentGetPredictionEventsParams, opts ...option.RequestOption) (res *V1InstrumentGetPredictionEventsResponse, err error) {
 	opts = slices.Concat(r.options, opts)
 	path := "v1/instruments/predictions/events"
@@ -714,8 +721,13 @@ type PredictionEvent struct {
 	Status PredictionEventStatus `json:"status" api:"nullable"`
 	// The question of the event's first listable market, by symbol.
 	Title string `json:"title" api:"nullable"`
-	// Contracts traded over the lifetime of the event's markets in the listing,
-	// summed. Absent when no market has a stored value.
+	// Sum of stored lifetime trade volumes for the event's markets in the listing. A
+	// lookup by `event_codes`, a listing with `include_settled=true`, or a listing
+	// that requests `UPCOMING` or `SETTLED` in `statuses` can include markets of every
+	// status. Other listings count only currently listable markets. Markets that stop
+	// being refreshed contribute while their stats are retained. By default, stats are
+	// eligible for pruning seven days after the last refresh, so the total can
+	// decrease. Absent when no counted market has a stored volume.
 	Volume string `json:"volume" api:"nullable"`
 	// Contracts traded in the last 24 hours across the event's markets in the listing,
 	// summed. Absent when no market has a stored value.
@@ -759,7 +771,7 @@ const (
 	PredictionEventStatusSettled  PredictionEventStatus = "SETTLED"
 )
 
-// Prediction market events with at least one market that can currently be listed.
+// Prediction market events matching the request.
 type PredictionEvents struct {
 	// Events in the requested order.
 	Events []PredictionEvent `json:"events" api:"required"`
@@ -1216,7 +1228,7 @@ func (r *V1InstrumentGetPredictionCategoriesResponse) UnmarshalJSON(data []byte)
 }
 
 type V1InstrumentGetPredictionEventsResponse struct {
-	// Prediction market events with at least one market that can currently be listed.
+	// Prediction market events matching the request.
 	Data PredictionEvents `json:"data" api:"required"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1404,7 +1416,8 @@ type V1InstrumentGetPredictionEventsParams struct {
 	IncludeMarkets param.Opt[bool] `query:"include_markets,omitzero" json:"-"`
 	// Also list settled and expired events, not only events with a listable market.
 	// Every market then counts as listable for the other filters, `title`,
-	// `categories`, and the open and close times. Default false.
+	// `categories`, and the open and close times. Default false. With `event_codes`,
+	// every market counts regardless of this setting.
 	IncludeSettled param.Opt[bool] `query:"include_settled,omitzero" json:"-"`
 	// Keeps events whose markets in the listing traded at least this many contracts in
 	// the last 24 hours, summed. Events with no stored volume are dropped. Must not be
@@ -1419,15 +1432,20 @@ type V1InstrumentGetPredictionEventsParams struct {
 	PageToken param.Opt[string] `query:"page_token,omitzero" format:"byte" json:"-"`
 	// Keeps events whose code, series code, or a market's question or title contains
 	// every word, matched by prefix and English stem, ignoring case. Searches listable
-	// events, or every event with `include_settled`. A word of four or more letters
-	// that matches nothing is replaced by up to three close spellings. Without
-	// `sort_by`, orders by relevance, closest spellings first.
+	// events by default. A word of four or more letters that matches nothing is
+	// replaced by up to three close spellings. Without `sort_by`, orders by relevance,
+	// closest spellings first.
 	Search param.Opt[string] `query:"search,omitzero" json:"-"`
 	// Comma-separated categories. Keeps events with a listable market in any of them,
 	// ignoring case. An empty value is the same as omitting it.
 	Categories []string                                     `query:"categories,omitzero" json:"-"`
 	CloseAt    V1InstrumentGetPredictionEventsParamsCloseAt `query:"close_at,omitzero" json:"-"`
 	EventAt    V1InstrumentGetPredictionEventsParamsEventAt `query:"event_at,omitzero" json:"-"`
+	// Comma-separated event codes, 1-100. Matches case-insensitively. Looks up events
+	// in any status. The other filters still apply. Unknown codes are reported in
+	// uppercase with `207`, or `404` when none exist. An empty value returns `400`.
+	// Mutually exclusive with `market_ids`.
+	EventCodes []string `query:"event_codes,omitzero" json:"-"`
 	// > **Alpha** — this parameter is experimental and may change or be removed at any
 	// > time.
 	//
@@ -1442,6 +1460,7 @@ type V1InstrumentGetPredictionEventsParams struct {
 	// Comma-separated market ids (UUID) or tickers, 1-100. Keeps events of those
 	// markets, in any status; the other filters still apply. Ids that match no market
 	// are reported: `207`, or `404` when none match. An empty value returns `400`.
+	// Mutually exclusive with `event_codes`.
 	MarketIDs []string `query:"market_ids,omitzero" json:"-"`
 	// Comma-separated market types, such as `Games` or `Futures`. Keeps events with
 	// any of them, ignoring case. A value that ends in `s` also matches without it:

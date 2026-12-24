@@ -155,6 +155,7 @@ func TestV1InstrumentGetPredictionEventsWithOptionalParams(t *testing.T) {
 			Lt:  clearstreet.String("lt"),
 			Lte: clearstreet.String("lte"),
 		},
+		EventCodes:     []string{"string"},
 		Frequencies:    []clearstreet.PredictionSeriesFrequency{clearstreet.PredictionSeriesFrequencyFifteenMin},
 		IncludeMarkets: clearstreet.Bool(true),
 		IncludeSettled: clearstreet.Bool(true),
